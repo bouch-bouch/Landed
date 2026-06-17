@@ -1,0 +1,89 @@
+# CLAUDE.md — Mémoire du projet « Landed »
+
+Ce fichier sert de mémoire de projet pour les sessions de travail avec Claude Code.
+À lire au début de chaque session.
+
+## But du projet
+
+**Landed** est une application web de **suivi de candidatures** (stages, alternances, CDI).
+C'est un projet personnel, destiné à devenir **open source**.
+L'objectif : centraliser ses candidatures, leur statut et les prochaines actions à mener.
+
+## Travailler avec moi (important)
+
+- Je suis **quasi non-technique**. Explique chaque étape **simplement**, sans jargon inutile.
+- **Ne fais jamais d'action destructive sans me demander d'abord** (suppression de fichiers,
+  réécriture massive, commandes risquées, `git reset --hard`, force push, etc.).
+- En cas de doute, propose et attends ma validation.
+
+## Stack technique
+
+- **Next.js** (App Router) + **TypeScript**
+- **Tailwind CSS** (version 4 — la configuration se fait dans `app/globals.css`, il n'y a
+  pas de fichier `tailwind.config.js`)
+- **shadcn/ui** pour les composants d'interface
+- **lucide-react** pour les icônes
+- Pas de base de données ni d'authentification pour l'instant. Quand des données sont
+  nécessaires, on utilise des **données fictives codées en dur**.
+- Plus tard : **Supabase** (base de données + authentification).
+
+## Charte graphique
+
+Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
+
+| Usage                         | Couleur   | Code      |
+| ----------------------------- | --------- | --------- |
+| Fond de page                  | Crème     | `#FAF9F5` |
+| Cartes / surfaces             | Blanc     | `#FFFFFF` |
+| Texte principal               | Presque noir | `#1A1A1A` |
+| Accent (boutons, liens actifs)| Orange    | `#D97706` |
+| Statut — succès               | Vert      | `#16A34A` |
+| Statut — info                 | Bleu      | `#2563EB` |
+| Statut — en attente           | Ambre     | `#F59E0B` |
+| Statut — refus/erreur         | Rouge     | `#DC2626` |
+
+**Typographie :**
+
+- Titres : **Fraunces** (serif), via Google Fonts.
+- Corps de texte : **Inter** (sans-serif).
+
+**Style :** sobre et éditorial, **généreux en espace blanc**.
+**À éviter absolument :** les dégradés et le look « template IA ».
+
+## Conventions de code
+
+- **Commentaires en français.**
+- Code clair et lisible avant tout.
+- Organisation des dossiers :
+  - `app/` — les pages (App Router de Next.js).
+  - `components/` — composants réutilisables.
+    - `components/ui/` — composants shadcn/ui (générés, à ne pas trop modifier à la main).
+    - `components/layout/` — mise en page (barre latérale, en-têtes, etc.).
+  - `lib/` — code utilitaire et configuration (ex : `navigation.ts`, `utils.ts`).
+- Pages existantes : `/` (Dashboard) et `/candidatures`.
+
+## Avancement
+
+**Phase 0 (mise en place) terminée.**
+
+Prochaine étape : **Phase 1** =
+
+1. Définir le **modèle de données** d'une candidature (entreprise, poste, statut, dates…).
+2. Remplir le **tableau** des candidatures avec ces données.
+3. Créer le **formulaire d'ajout** d'une candidature.
+4. Puis **connexion à Supabase** (base de données + persistance).
+
+## Workflow Git (à respecter à chaque session)
+
+Je travaille sur **deux machines** : un **PC Windows** et un **Mac**.
+Pour éviter les conflits :
+
+- **Au début de chaque session : `git pull`** (récupérer les dernières modifications).
+- **À la fin de chaque session : `git commit` puis `git push`** (sauvegarder et partager).
+
+Dépôt distant : `https://github.com/bouch-bouch/Landed.git` (privé).
+
+---
+
+<!-- Règles spécifiques à Next.js (générées automatiquement) -->
+@AGENTS.md
