@@ -1,0 +1,35 @@
+// =========================================================================
+// Layout de la zone CONNECTÉE (toutes les pages de l'app sauf login/signup)
+// -------------------------------------------------------------------------
+// - Vérifie qu'un utilisateur est connecté (sinon redirection vers /login).
+// - Met à disposition les données (CandidaturesProvider).
+// - Affiche la mise en page principale (barre latérale + contenu), en passant
+//   l'email de l'utilisateur à la barre latérale.
+// =========================================================================
+
+import { redirect } from "next/navigation";
+import { AppShell } from "@/components/layout/app-shell";
+import { CandidaturesProvider } from "@/lib/candidatures/store";
+import { creerClientServeur } from "@/lib/supabase/server";
+
+export default async function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  // Qui est connecté ? (Le middleware protège déjà, ceci est une sécurité en plus.)
+  const supabase = await creerClientServeur();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  return (
+    <CandidaturesProvider>
+      <AppShell email={user.email ?? ""}>{children}</AppShell>
+    </CandidaturesProvider>
+  );
+}

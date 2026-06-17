@@ -1,23 +1,33 @@
 // =========================================================================
 // Barre latérale de navigation
 // -------------------------------------------------------------------------
-// Affiche le nom « Landed » en haut, puis les onglets (Dashboard,
-// Candidatures). L'onglet correspondant à la page actuelle est mis en
-// évidence en orange.
-//
-// « use client » est nécessaire car on lit l'URL active (usePathname).
+// Affiche le nom « Landed » en haut, les onglets (Dashboard, Candidatures),
+// et en bas l'email de l'utilisateur connecté + un bouton de déconnexion.
+// L'onglet correspondant à la page actuelle est mis en évidence en orange.
 // =========================================================================
 
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
 import { navItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { creerClientNavigateur } from "@/lib/supabase/client";
 
-export function Sidebar() {
+export function Sidebar({ email }: { email: string }) {
   // URL de la page actuellement affichée (ex : "/" ou "/candidatures").
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Déconnexion : on ferme la session Supabase puis on renvoie vers /login.
+  async function seDeconnecter() {
+    const supabase = creerClientNavigateur();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
@@ -55,6 +65,27 @@ export function Sidebar() {
           );
         })}
       </nav>
+
+      {/* Pied de la barre : email connecté + déconnexion (poussé tout en bas) */}
+      <div className="mt-auto border-t border-sidebar-border p-3">
+        {email && (
+          <p
+            className="truncate px-2 pb-2 text-xs text-muted-foreground"
+            title={email}
+          >
+            {email}
+          </p>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={seDeconnecter}
+          className="w-full justify-start text-foreground/70 hover:text-foreground"
+        >
+          <LogOut className="size-4" />
+          Se déconnecter
+        </Button>
+      </div>
     </aside>
   );
 }

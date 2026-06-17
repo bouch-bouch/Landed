@@ -1,0 +1,65 @@
+// =========================================================================
+// Gestion de session + protection des pages (middleware Supabase)
+// -------------------------------------------------------------------------
+// À chaque navigation, cette fonction :
+//   1. rafraîchit la session de l'utilisateur (garde la connexion active),
+//   2. redirige vers /login si l'on tente d'accéder à l'app sans être connecté,
+//   3. redirige vers l'accueil si un utilisateur déjà connecté ouvre /login ou
+//      /signup.
+// =========================================================================
+
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+// Pages accessibles SANS être connecté.
+const CHEMINS_PUBLICS = ["/login", "/signup"];
+
+export async function gererSession(request: NextRequest) {
+  // Réponse de base : on laisse passer la requête.
+  let response = NextResponse.next({ request });
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value),
+          );
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options),
+          );
+        },
+      },
+    },
+  );
+
+  // Récupère l'utilisateur connecté (et rafraîchit la session au passage).
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const chemin = request.nextUrl.pathname;
+  const estPublic = CHEMINS_PUBLICS.some((p) => chemin.startsWith(p));
+
+  // Non connecté + page protégée → redirection vers la connexion.
+  if (!user && !estPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
+  // Déjà connecté + page de connexion/inscription → redirection vers l'accueil.
+  if (user && estPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    return NextResponse.redirect(url);
+  }
+
+  return response;
+}

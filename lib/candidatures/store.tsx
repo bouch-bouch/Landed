@@ -1,13 +1,11 @@
 // =========================================================================
 // « Magasin » de candidatures (état partagé de l'application)
 // -------------------------------------------------------------------------
-// Ce fichier met les candidatures à disposition de TOUTES les pages, via un
-// « contexte » React. Il s'occupe aussi de :
-//   - charger les données depuis le localStorage au démarrage,
-//   - les ré-enregistrer automatiquement à chaque modification,
-//   - fournir les fonctions ajouter / modifier / supprimer.
+// Met les candidatures à disposition de TOUTES les pages, via un « contexte »
+// React. Les données viennent désormais de Supabase (et non plus du navigateur).
 //
-// Les pages n'ont qu'à appeler le hook « useCandidatures() » pour y accéder.
+// L'interface exposée (candidatures, pretes, ajouter, modifier, supprimer) est
+// IDENTIQUE à celle de la Phase 1 : les pages n'ont pas eu besoin de changer.
 // =========================================================================
 
 "use client";
@@ -20,13 +18,18 @@ import {
   type ReactNode,
 } from "react";
 import type { Candidature, CandidatureSansId } from "./types";
-import { chargerCandidatures, sauvegarderCandidatures } from "./storage";
+import {
+  insererCandidature,
+  listerCandidatures,
+  majCandidature,
+  supprimerCandidature,
+} from "./db";
+import { creerClientNavigateur } from "@/lib/supabase/client";
 
 // Ce que le magasin expose aux composants.
 type ContexteCandidatures = {
   candidatures: Candidature[];
-  // « pretes » passe à true une fois les données chargées depuis le navigateur.
-  // Utile pour ne pas afficher « 0 candidature » pendant le chargement.
+  // « pretes » passe à true une fois les données chargées depuis Supabase.
   pretes: boolean;
   ajouter: (donnees: CandidatureSansId) => void;
   modifier: (id: string, donnees: CandidatureSansId) => void;
@@ -39,36 +42,68 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
   const [candidatures, setCandidatures] = useState<Candidature[]>([]);
   const [pretes, setPretes] = useState(false);
 
-  // Au premier affichage, on charge les candidatures depuis le localStorage.
-  useEffect(() => {
-    setCandidatures(chargerCandidatures());
-    setPretes(true);
-  }, []);
-
-  // Dès que la liste change (et une fois le chargement initial fait), on
-  // ré-enregistre automatiquement dans le navigateur.
-  useEffect(() => {
-    if (pretes) {
-      sauvegarderCandidatures(candidatures);
+  // Recharge la liste complète depuis Supabase.
+  async function recharger() {
+    try {
+      setCandidatures(await listerCandidatures());
+    } catch (e) {
+      console.error("Échec du chargement des candidatures :", e);
+    } finally {
+      setPretes(true);
     }
-  }, [candidatures, pretes]);
-
-  // Ajoute une nouvelle candidature (en haut de la liste).
-  function ajouter(donnees: CandidatureSansId) {
-    const nouvelle: Candidature = { id: crypto.randomUUID(), ...donnees };
-    setCandidatures((liste) => [nouvelle, ...liste]);
   }
 
-  // Modifie une candidature existante (repérée par son identifiant).
+  // Au premier affichage : chargement initial.
+  // On surveille aussi la connexion/déconnexion pour recharger ou vider la liste.
+  useEffect(() => {
+    recharger();
+
+    const supabase = creerClientNavigateur();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((evenement) => {
+      if (evenement === "SIGNED_IN") {
+        recharger();
+      } else if (evenement === "SIGNED_OUT") {
+        setCandidatures([]);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Ajoute une candidature (placée en haut de la liste une fois enregistrée).
+  function ajouter(donnees: CandidatureSansId) {
+    insererCandidature(donnees)
+      .then((nouvelle) => setCandidatures((liste) => [nouvelle, ...liste]))
+      .catch((e) => {
+        console.error("Échec de l'ajout :", e);
+        recharger(); // On resynchronise avec la base en cas d'erreur.
+      });
+  }
+
+  // Modifie une candidature existante.
   function modifier(id: string, donnees: CandidatureSansId) {
-    setCandidatures((liste) =>
-      liste.map((c) => (c.id === id ? { id, ...donnees } : c)),
-    );
+    majCandidature(id, donnees)
+      .then((maj) =>
+        setCandidatures((liste) => liste.map((c) => (c.id === id ? maj : c))),
+      )
+      .catch((e) => {
+        console.error("Échec de la modification :", e);
+        recharger();
+      });
   }
 
   // Supprime une candidature.
   function supprimer(id: string) {
-    setCandidatures((liste) => liste.filter((c) => c.id !== id));
+    supprimerCandidature(id)
+      .then(() =>
+        setCandidatures((liste) => liste.filter((c) => c.id !== id)),
+      )
+      .catch((e) => {
+        console.error("Échec de la suppression :", e);
+        recharger();
+      });
   }
 
   return (

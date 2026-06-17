@@ -7,11 +7,17 @@
 
 import { Sidebar } from "@/components/layout/sidebar";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  email,
+}: {
+  children: React.ReactNode;
+  email: string; // Email de l'utilisateur connecté (affiché dans la barre latérale)
+}) {
   return (
     <div className="flex min-h-screen">
       {/* Barre latérale fixe à gauche */}
-      <Sidebar />
+      <Sidebar email={email} />
 
       {/* Zone de contenu principale (les pages s'affichent ici) */}
       <main className="flex-1 px-10 py-10">

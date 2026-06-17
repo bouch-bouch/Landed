@@ -23,9 +23,18 @@ L'objectif : centraliser ses candidatures, leur statut et les prochaines actions
   pas de fichier `tailwind.config.js`)
 - **shadcn/ui** pour les composants d'interface
 - **lucide-react** pour les icônes
-- Pas de base de données ni d'authentification pour l'instant. Quand des données sont
-  nécessaires, on utilise des **données fictives codées en dur**.
-- Plus tard : **Supabase** (base de données + authentification).
+- **Supabase** (base de données PostgreSQL + authentification email/mot de passe), via
+  `@supabase/supabase-js` et `@supabase/ssr`.
+
+**Variables d'environnement** (fichier `.env.local` à la racine, **non versionné**) :
+
+```
+NEXT_PUBLIC_SUPABASE_URL=...        # URL du projet Supabase
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...   # Clé PUBLIQUE uniquement (jamais de clé secrète)
+```
+
+Sur une nouvelle machine (ex : le Mac), il faut recréer ce `.env.local` : il n'est pas sur
+GitHub. Le schéma SQL de la base est dans `supabase/schema.sql`.
 
 ## Charte graphique
 
@@ -78,8 +87,25 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
    obligatoires (entreprise, poste).
 5. **Dashboard** branché sur les vraies données (Total, En cours, Entretiens, Réponses reçues).
 
-Prochaine étape : **Phase 2** = **connexion à Supabase** (base de données + persistance en
-ligne), en remplacement du localStorage. L'authentification viendra avec.
+**Phase 2 (Supabase + authentification) terminée.** Réalisé :
+
+1. **Clients Supabase** → `lib/supabase/client.ts` (navigateur) et `server.ts` (serveur),
+   clé publique uniquement.
+2. **Authentification** email/mot de passe → pages `/login` et `/signup`
+   (`app/(auth)/`), formulaire commun `components/auth/auth-form.tsx`.
+3. **Protection des pages** → `proxy.ts` + `lib/supabase/middleware.ts` (non connecté →
+   `/login`). Bouton de déconnexion + email affichés en bas de la barre latérale.
+4. **Base de données** → table `candidatures` avec `user_id` et **RLS** (chacun ne voit que
+   ses données). Schéma dans `supabase/schema.sql`.
+5. **Migration des données** → `lib/candidatures/db.ts` remplace l'ancien `storage.ts` ;
+   `store.tsx` utilise Supabase en gardant la même interface qu'en Phase 1.
+
+**Organisation des routes** : zone connectée `app/(app)/` (barre latérale) et zone publique
+`app/(auth)/` (login/signup). Les URLs ne changent pas (`/`, `/candidatures`, `/login`,
+`/signup`).
+
+Prochaine étape : **Phase 3** (à définir) — par ex. recherche/tri/filtres du tableau, édition
+du profil, ou déploiement en ligne (Vercel).
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = un des statuts d'entretien (RH, technique, étude
