@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
+import { CandidaturesProvider } from "@/lib/candidatures/store";
 
 // Police serif pour les titres — rendu éditorial et sobre.
 const fraunces = Fraunces({
@@ -40,8 +41,11 @@ export default function RootLayout({
   return (
     <html lang="fr" className={`${fraunces.variable} ${inter.variable}`}>
       <body className="min-h-screen antialiased">
-        {/* AppShell = barre latérale + zone de contenu principale */}
-        <AppShell>{children}</AppShell>
+        {/* CandidaturesProvider = données partagées (chargées du localStorage).
+            AppShell = barre latérale + zone de contenu principale. */}
+        <CandidaturesProvider>
+          <AppShell>{children}</AppShell>
+        </CandidaturesProvider>
       </body>
     </html>
   );

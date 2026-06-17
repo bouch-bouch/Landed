@@ -66,12 +66,25 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
 
 **Phase 0 (mise en place) terminée.**
 
-Prochaine étape : **Phase 1** =
+**Phase 1 (app utilisable, données en local) terminée.** Réalisé :
 
-1. Définir le **modèle de données** d'une candidature (entreprise, poste, statut, dates…).
-2. Remplir le **tableau** des candidatures avec ces données.
-3. Créer le **formulaire d'ajout** d'une candidature.
-4. Puis **connexion à Supabase** (base de données + persistance).
+1. **Modèle de données** d'une candidature → `lib/candidatures/types.ts` (champs, listes de
+   choix, couleurs et regroupements de statuts).
+2. **Sauvegarde locale** dans le navigateur (localStorage) → `lib/candidatures/storage.ts` ;
+   état partagé entre les pages via `lib/candidatures/store.tsx` (hook `useCandidatures`).
+3. **Tableau** des candidatures avec pastille de statut colorée, clic sur une ligne pour
+   modifier, et suppression avec confirmation → `components/candidatures/`.
+4. **Formulaire** d'ajout / de modification (dialog shadcn) avec validation des champs
+   obligatoires (entreprise, poste).
+5. **Dashboard** branché sur les vraies données (Total, En cours, Entretiens, Réponses reçues).
+
+Prochaine étape : **Phase 2** = **connexion à Supabase** (base de données + persistance en
+ligne), en remplacement du localStorage. L'authentification viendra avec.
+
+> Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
+> Accepté/Refusé/Abandonné ; « Entretiens » = un des statuts d'entretien (RH, technique, étude
+> de cas, final) ; « Réponses reçues » = l'entreprise a répondu (entretiens, offre, accepté,
+> refusé) — on exclut « Relancé » (c'est le candidat) et « Abandonné ».
 
 ## Workflow Git (à respecter à chaque session)
 
