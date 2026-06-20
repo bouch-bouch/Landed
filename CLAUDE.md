@@ -16,6 +16,17 @@ L'objectif : centraliser ses candidatures, leur statut et les prochaines actions
   réécriture massive, commandes risquées, `git reset --hard`, force push, etc.).
 - En cas de doute, propose et attends ma validation.
 
+## Mode de collaboration (à respecter à chaque session)
+- Alexandre est non-technique : il ne lit pas le code. Explique simplement, en français, sans jargon inutile.
+- Workflow : les décisions de design/architecture sont validées en amont ; Alexandre te transmet ensuite des prompts ciblés. Concentre-toi sur la tâche demandée.
+- Ne fais JAMAIS d'action destructive (supprimer des données/fichiers, réinitialiser) sans demander confirmation d'abord.
+- Ne touche pas à l'authentification ni à la config Supabase sans demande explicite.
+- Changements de schéma Supabase : ne lance pas le SQL toi-même — génère-le et donne-le à part, à coller dans Supabase (SQL Editor). Indique clairement quoi coller.
+- Charte graphique : crème/blanc + noir + orange, Fraunces pour les titres, Inter pour le corps, rendu soigné et non « généré par IA ». À respecter systématiquement.
+- Code commenté en français.
+- Déploiement (Vercel auto-déploie à chaque push) : pour un changement important ou visuel, commit en local mais NE PUSH PAS — attends qu'Alexandre teste et donne son feu vert. Pour les petits changements sûrs, tu peux commit et pousser. En cas de doute, demande.
+- À la fin de chaque tâche significative, mets à jour CLAUDE.md.
+
 ## Stack technique
 
 - **Next.js** (App Router) + **TypeScript**
