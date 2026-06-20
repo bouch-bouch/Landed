@@ -116,6 +116,8 @@ export type Candidature = {
   contactNom: string; // Optionnel
   contactEmail: string; // Optionnel
   notes: string; // Texte libre
+  // Dossier de rangement (null = candidature « non classée »).
+  dossierId: string | null;
 };
 
 // Données du formulaire = une candidature sans son identifiant (créé à l'ajout).

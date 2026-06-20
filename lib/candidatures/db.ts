@@ -40,6 +40,7 @@ type LigneBdd = {
   contact_nom: string | null;
   contact_email: string | null;
   notes: string | null;
+  dossier_id: string | null;
 };
 
 // Base de données → objet « Candidature » utilisé dans l'app.
@@ -62,6 +63,7 @@ function ligneVersCandidature(ligne: LigneBdd): Candidature {
     contactNom: ligne.contact_nom ?? "",
     contactEmail: ligne.contact_email ?? "",
     notes: ligne.notes ?? "",
+    dossierId: ligne.dossier_id,
   };
 }
 
@@ -86,6 +88,7 @@ function candidatureVersLigne(donnees: CandidatureSansId) {
     contact_nom: donnees.contactNom,
     contact_email: donnees.contactEmail,
     notes: donnees.notes,
+    dossier_id: donnees.dossierId, // « null » = candidature non classée
   };
 }
 

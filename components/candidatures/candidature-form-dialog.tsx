@@ -11,6 +11,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,11 @@ import {
   type Candidature,
   type CandidatureSansId,
 } from "@/lib/candidatures/types";
+import { useDossiers } from "@/lib/dossiers/store";
+
+// Valeur sentinelle pour l'option « Non classé » (le composant Select de
+// Radix interdit la valeur "" ; on utilise une chaîne réservée).
+const VALEUR_SANS_DOSSIER = "__sans_dossier__";
 
 // Renvoie la date du jour au format "AAAA-MM-JJ" (compatible avec <input type="date">).
 function dateDuJour(): string {
@@ -62,6 +68,7 @@ function valeursParDefaut(): CandidatureSansId {
     contactNom: "",
     contactEmail: "",
     notes: "",
+    dossierId: null,
   };
 }
 
@@ -83,12 +90,29 @@ export function CandidatureFormDialog({
   // On est en mode « modification » si une candidature de départ est fournie.
   const modeModification = candidatureInitiale !== null;
 
+  // Accès aux dossiers (liste + création à la volée).
+  const { dossiers, ajouter: ajouterDossier } = useDossiers();
+
   // État du formulaire (toutes les valeurs des champs).
   const [valeurs, setValeurs] = useState<CandidatureSansId>(valeursParDefaut());
   // Messages d'erreur pour les champs obligatoires.
   const [erreurs, setErreurs] = useState<{ entreprise?: string; poste?: string }>(
     {},
   );
+
+  // Création de dossier à la volée :
+  //   - « creationDossierOuverte » bascule l'affichage du mini-champ ;
+  //   - « nouveauDossierNom » est le texte saisi pour ce nouveau dossier.
+  const [creationDossierOuverte, setCreationDossierOuverte] = useState(false);
+  const [nouveauDossierNom, setNouveauDossierNom] = useState("");
+
+  // État LOCAL dédié au menu déroulant « Dossier ».
+  // Pourquoi un état séparé ? Le composant <Select> de Radix attend une valeur
+  // string non vide. Le « pas de dossier » est représenté par une chaîne
+  // sentinelle (VALEUR_SANS_DOSSIER). On convertit en « null » uniquement au
+  // moment d'enregistrer la candidature (cf. soumettre).
+  const [dossierSelectionne, setDossierSelectionne] =
+    useState<string>(VALEUR_SANS_DOSSIER);
 
   // À l'ouverture, on remplit le formulaire : soit avec la candidature à
   // modifier, soit avec les valeurs par défaut pour un ajout.
@@ -98,10 +122,16 @@ export function CandidatureFormDialog({
         // On retire l'identifiant : le formulaire ne manipule que les champs.
         const { id: _id, ...champs } = candidatureInitiale;
         setValeurs(champs);
+        // On synchronise aussi le menu Dossier sur la valeur courante.
+        setDossierSelectionne(champs.dossierId ?? VALEUR_SANS_DOSSIER);
       } else {
         setValeurs(valeursParDefaut());
+        setDossierSelectionne(VALEUR_SANS_DOSSIER);
       }
       setErreurs({});
+      // On remet aussi l'état de la création de dossier à zéro.
+      setCreationDossierOuverte(false);
+      setNouveauDossierNom("");
     }
   }, [open, candidatureInitiale]);
 
@@ -111,6 +141,21 @@ export function CandidatureFormDialog({
     valeur: CandidatureSansId[K],
   ) {
     setValeurs((v) => ({ ...v, [champ]: valeur }));
+  }
+
+  // Crée un nouveau dossier à la volée, puis le sélectionne dans le formulaire.
+  async function creerDossierEtSelectionner() {
+    const nom = nouveauDossierNom.trim();
+    if (!nom) return;
+    try {
+      const nouveau = await ajouterDossier(nom);
+      // On met à jour DIRECTEMENT l'état du menu déroulant (et plus rien d'autre).
+      setDossierSelectionne(nouveau.id);
+      setCreationDossierOuverte(false);
+      setNouveauDossierNom("");
+    } catch (e) {
+      console.error("Échec de la création du dossier :", e);
+    }
   }
 
   // Validation + enregistrement.
@@ -129,7 +174,16 @@ export function CandidatureFormDialog({
       return;
     }
 
-    onEnregistrer(valeurs);
+    // On reconstruit l'objet à enregistrer en injectant le dossier choisi.
+    //   - VALEUR_SANS_DOSSIER (chaîne sentinelle) → null en base.
+    //   - sinon → l'identifiant du dossier choisi.
+    const donneesAEnregistrer: CandidatureSansId = {
+      ...valeurs,
+      dossierId:
+        dossierSelectionne === VALEUR_SANS_DOSSIER ? null : dossierSelectionne,
+    };
+
+    onEnregistrer(donneesAEnregistrer);
     onOpenChange(false);
   }
 
@@ -364,6 +418,87 @@ export function CandidatureFormDialog({
                   onChange={(e) => majChamp("contactEmail", e.target.value)}
                   placeholder="prenom.nom@entreprise.com"
                 />
+              </div>
+
+              {/* Dossier (sur toute la largeur) — avec création à la volée.
+                  Le bouton « + Nouveau » bascule un mini-champ qui permet de
+                  créer un dossier sans quitter le formulaire ; le dossier
+                  créé est automatiquement sélectionné. */}
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <Label>Dossier</Label>
+                {creationDossierOuverte ? (
+                  // Mini-champ de création
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={nouveauDossierNom}
+                      onChange={(e) => setNouveauDossierNom(e.target.value)}
+                      placeholder="Nom du nouveau dossier"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          creerDossierEtSelectionner();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          setCreationDossierOuverte(false);
+                          setNouveauDossierNom("");
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      onClick={creerDossierEtSelectionner}
+                      disabled={!nouveauDossierNom.trim()}
+                    >
+                      Créer
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Annuler la création du dossier"
+                      onClick={() => {
+                        setCreationDossierOuverte(false);
+                        setNouveauDossierNom("");
+                      }}
+                    >
+                      <X className="size-4 text-muted-foreground" />
+                    </Button>
+                  </div>
+                ) : (
+                  // Mode normal : liste déroulante + bouton « + Nouveau ».
+                  // Le Select est piloté par un état LOCAL « dossierSelectionne »
+                  // (toujours une chaîne) — la conversion vers « null » se fait
+                  // uniquement au moment du submit, dans « soumettre ».
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={dossierSelectionne}
+                      onValueChange={setDossierSelectionne}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={VALEUR_SANS_DOSSIER}>
+                          Non classé
+                        </SelectItem>
+                        {dossiers.map((dossier) => (
+                          <SelectItem key={dossier.id} value={dossier.id}>
+                            {dossier.nom}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setCreationDossierOuverte(true)}
+                    >
+                      <Plus className="size-4" />
+                      Nouveau
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {/* Notes (sur toute la largeur) */}

@@ -104,8 +104,35 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
 `app/(auth)/` (login/signup). Les URLs ne changent pas (`/`, `/candidatures`, `/login`,
 `/signup`).
 
-Prochaine étape : **Phase 3** (à définir) — par ex. recherche/tri/filtres du tableau, édition
-du profil, ou déploiement en ligne (Vercel).
+**Phase 3 (dossiers / catégories) terminée.** Réalisé :
+
+1. **Modèle Dossier** → `lib/dossiers/types.ts` (id, nom).
+2. **Accès base** → `lib/dossiers/db.ts` (lister / insérer / renommer / supprimer).
+3. **Magasin partagé** → `lib/dossiers/store.tsx` (hook `useDossiers`), branché dans
+   `app/(app)/layout.tsx` au-dessus de `CandidaturesProvider`.
+4. **Base de données** → table `dossiers` (avec RLS) + colonne `dossier_id` ajoutée à
+   `candidatures` (`ON DELETE SET NULL` → supprimer un dossier ne supprime jamais les
+   candidatures, elles repassent « non classées »). Migration dans
+   `supabase/migration_dossiers.sql`.
+5. **Navigation par dossier dans la barre latérale** (façon « projets » de Claude) →
+   `components/layout/sidebar.tsx`. Sous les onglets Dashboard/Candidatures, une section
+   « Dossiers » avec : un bouton « + » pour créer un dossier en place, une entrée
+   « Tous » (inclut les candidatures sans dossier), puis un lien par dossier. Sur chaque
+   dossier, un menu « … » discret (au survol) permet de renommer (édition en place) ou
+   supprimer (avec confirmation).
+6. **Filtrage piloté par l'URL** : `/candidatures` (tous, sans filtre),
+   `/candidatures?dossier=<uuid>` (un dossier précis). La vue
+   `components/candidatures/candidatures-view.tsx` lit ce paramètre, adapte son titre et
+   filtre le tableau ; nouvelle colonne « Dossier » (affiche « — » si la candidature
+   n'est pas rangée).
+7. **Champ « Dossier »** dans le formulaire de candidature, avec **création à la volée**
+   (un bouton « + Nouveau » bascule un mini-champ ; le dossier créé est automatiquement
+   sélectionné) → `components/candidatures/candidature-form-dialog.tsx`.
+8. **Composant utilitaire** `components/ui/dropdown-menu.tsx` (petit menu Radix, ajouté
+   pour le menu « … » des dossiers ; réutilisable ailleurs).
+
+Prochaine étape : **Phase 4** (à définir) — par ex. recherche/tri/filtres du tableau,
+édition du profil, ou déploiement en ligne (Vercel).
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = un des statuts d'entretien (RH, technique, étude

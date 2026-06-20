@@ -1,16 +1,22 @@
 // =========================================================================
 // Vue Candidatures — partie interactive de la page « /candidatures »
 // -------------------------------------------------------------------------
-// Regroupe :
-//   - le bouton « Ajouter une candidature »,
-//   - le tableau des candidatures (clic sur une ligne = modifier),
-//   - le formulaire d'ajout/modification,
-//   - la confirmation avant suppression.
+// La navigation par dossier est maintenant gérée dans la barre latérale ;
+// cette vue se contente de :
+//   - lire le filtre dans l'URL (?dossier=…),
+//   - afficher le titre adapté au filtre,
+//   - afficher le tableau filtré,
+//   - gérer l'ajout / la modification / la suppression d'une candidature.
+//
+// Valeurs possibles du paramètre « dossier » :
+//   - absent  → toutes les candidatures (y compris celles sans dossier)
+//   - <uuid>  → uniquement les candidatures de ce dossier
 // =========================================================================
 
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -35,6 +41,7 @@ import {
 import { StatutBadge } from "@/components/candidatures/statut-badge";
 import { CandidatureFormDialog } from "@/components/candidatures/candidature-form-dialog";
 import { useCandidatures } from "@/lib/candidatures/store";
+import { useDossiers } from "@/lib/dossiers/store";
 import type { Candidature, CandidatureSansId } from "@/lib/candidatures/types";
 
 // Colonnes affichées dans le tableau (+ une colonne d'actions à la fin).
@@ -42,12 +49,12 @@ const colonnes = [
   "Entreprise",
   "Poste",
   "Statut",
+  "Dossier",
   "Date de candidature",
   "Prochaine action",
 ];
 
 // Transforme une date "AAAA-MM-JJ" en "JJ/MM/AAAA" pour l'affichage.
-// Renvoie un tiret si la date est absente.
 function formaterDate(date: string): string {
   if (!date) return "—";
   const [annee, mois, jour] = date.split("-");
@@ -58,6 +65,11 @@ function formaterDate(date: string): string {
 export function CandidaturesView() {
   const { candidatures, pretes, ajouter, modifier, supprimer } =
     useCandidatures();
+  const { dossiers } = useDossiers();
+
+  // Lecture du filtre depuis l'URL (null = « Tous »).
+  const searchParams = useSearchParams();
+  const dossierParam = searchParams?.get("dossier") ?? null;
 
   // Ouverture du formulaire + candidature en cours d'édition (null = ajout).
   const [formOpen, setFormOpen] = useState(false);
@@ -68,19 +80,47 @@ export function CandidaturesView() {
   const [candidatureASupprimer, setCandidatureASupprimer] =
     useState<Candidature | null>(null);
 
-  // Ouvre le formulaire en mode AJOUT.
+  // Table d'accès rapide « id de dossier » → « nom de dossier »,
+  // pour la colonne « Dossier » du tableau ET pour le titre de la page.
+  const nomParDossierId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of dossiers) map.set(d.id, d.nom);
+    return map;
+  }, [dossiers]);
+
+  // Application du filtre.
+  const candidaturesAffichees = useMemo(() => {
+    if (!dossierParam) return candidatures;
+    return candidatures.filter((c) => c.dossierId === dossierParam);
+  }, [candidatures, dossierParam]);
+
+  // Titre et description adaptés au filtre courant.
+  const { titre, description } = useMemo(() => {
+    if (!dossierParam) {
+      return {
+        titre: "Candidatures",
+        description: "Toutes vos candidatures, au même endroit.",
+      };
+    }
+    const nom = nomParDossierId.get(dossierParam);
+    return {
+      titre: nom ?? "Dossier",
+      description: nom
+        ? `Candidatures du dossier « ${nom} ».`
+        : "Ce dossier n'existe plus.",
+    };
+  }, [dossierParam, nomParDossierId]);
+
   function ouvrirAjout() {
     setCandidatureEnCours(null);
     setFormOpen(true);
   }
 
-  // Ouvre le formulaire en mode MODIFICATION sur une candidature donnée.
   function ouvrirModification(candidature: Candidature) {
     setCandidatureEnCours(candidature);
     setFormOpen(true);
   }
 
-  // Enregistre le formulaire : ajout ou modification selon le mode.
   function enregistrer(donnees: CandidatureSansId) {
     if (candidatureEnCours) {
       modifier(candidatureEnCours.id, donnees);
@@ -89,7 +129,6 @@ export function CandidaturesView() {
     }
   }
 
-  // Confirme et exécute la suppression.
   function confirmerSuppression() {
     if (candidatureASupprimer) {
       supprimer(candidatureASupprimer.id);
@@ -100,8 +139,8 @@ export function CandidaturesView() {
   return (
     <div>
       <PageHeader
-        title="Candidatures"
-        description="Toutes vos candidatures, au même endroit."
+        title={titre}
+        description={description}
         action={
           <Button onClick={ouvrirAjout}>
             <Plus className="size-4" />
@@ -110,7 +149,7 @@ export function CandidaturesView() {
         }
       />
 
-      {/* Tableau présenté dans une carte blanche pour contraster avec la crème */}
+      {/* Tableau présenté dans une carte blanche */}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         <Table>
           <TableHeader>
@@ -125,7 +164,7 @@ export function CandidaturesView() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {/* Cas 1 : chargement en cours (lecture du navigateur). */}
+            {/* Cas 1 : chargement en cours. */}
             {!pretes && (
               <TableRow>
                 <TableCell
@@ -137,22 +176,23 @@ export function CandidaturesView() {
               </TableRow>
             )}
 
-            {/* Cas 2 : aucune candidature enregistrée. */}
-            {pretes && candidatures.length === 0 && (
+            {/* Cas 2 : aucune candidature (selon le filtre). */}
+            {pretes && candidaturesAffichees.length === 0 && (
               <TableRow>
                 <TableCell
                   colSpan={colonnes.length + 1}
                   className="py-16 text-center text-sm text-muted-foreground"
                 >
-                  Aucune candidature pour le moment. Cliquez sur « Ajouter une
-                  candidature » pour commencer.
+                  {candidatures.length === 0
+                    ? "Aucune candidature pour le moment. Cliquez sur « Ajouter une candidature » pour commencer."
+                    : "Aucune candidature dans ce dossier."}
                 </TableCell>
               </TableRow>
             )}
 
-            {/* Cas 3 : la liste des candidatures. */}
+            {/* Cas 3 : la liste filtrée. */}
             {pretes &&
-              candidatures.map((candidature) => (
+              candidaturesAffichees.map((candidature) => (
                 <TableRow
                   key={candidature.id}
                   onClick={() => ouvrirModification(candidature)}
@@ -164,6 +204,11 @@ export function CandidaturesView() {
                   <TableCell>{candidature.poste}</TableCell>
                   <TableCell>
                     <StatutBadge statut={candidature.statut} />
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {candidature.dossierId
+                      ? (nomParDossierId.get(candidature.dossierId) ?? "—")
+                      : "—"}
                   </TableCell>
                   <TableCell>
                     {formaterDate(candidature.dateCandidature)}
@@ -200,7 +245,7 @@ export function CandidaturesView() {
         onEnregistrer={enregistrer}
       />
 
-      {/* Confirmation avant suppression */}
+      {/* Confirmation avant suppression d'une candidature */}
       <AlertDialog
         open={candidatureASupprimer !== null}
         onOpenChange={(open) => {

@@ -34,6 +34,10 @@ type ContexteCandidatures = {
   ajouter: (donnees: CandidatureSansId) => void;
   modifier: (id: string, donnees: CandidatureSansId) => void;
   supprimer: (id: string) => void;
+  // Force un rechargement complet depuis la base. Utile par exemple quand un
+  // dossier est supprimé : les candidatures qui y étaient repassent côté base
+  // à « non classées » (ON DELETE SET NULL) — il faut resynchroniser le cache.
+  recharger: () => Promise<void>;
 };
 
 const Contexte = createContext<ContexteCandidatures | null>(null);
@@ -108,7 +112,7 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
 
   return (
     <Contexte.Provider
-      value={{ candidatures, pretes, ajouter, modifier, supprimer }}
+      value={{ candidatures, pretes, ajouter, modifier, supprimer, recharger }}
     >
       {children}
     </Contexte.Provider>

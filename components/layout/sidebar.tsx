@@ -1,32 +1,165 @@
 // =========================================================================
 // Barre latérale de navigation
 // -------------------------------------------------------------------------
-// Affiche le nom « Landed » en haut, les onglets (Dashboard, Candidatures),
-// et en bas l'email de l'utilisateur connecté + un bouton de déconnexion.
-// L'onglet correspondant à la page actuelle est mis en évidence en orange.
+// Trois sections, du haut vers le bas :
+//   1. Le nom « Landed » (lien vers le Dashboard).
+//   2. Les onglets principaux (Dashboard, Candidatures).
+//   3. La section « Dossiers », façon « projets » de Claude :
+//        - bouton « + Nouveau dossier » (création en place),
+//        - entrée « Tous » (toutes les candidatures, y compris celles sans dossier),
+//        - un lien par dossier de l'utilisateur, avec un petit menu « … »
+//          au survol pour renommer ou supprimer.
+//   4. En pied : email connecté + bouton de déconnexion.
+//
+// Le filtre de la page Candidatures est piloté par l'URL :
+//   /candidatures                → toutes
+//   /candidatures?dossier=<uuid> → un dossier précis
 // =========================================================================
 
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Check,
+  Folder,
+  Layers,
+  LogOut,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { navItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { creerClientNavigateur } from "@/lib/supabase/client";
+import { useDossiers } from "@/lib/dossiers/store";
+import { useCandidatures } from "@/lib/candidatures/store";
+import type { Dossier } from "@/lib/dossiers/types";
 
 export function Sidebar({ email }: { email: string }) {
-  // URL de la page actuellement affichée (ex : "/" ou "/candidatures").
+  // URL actuelle (chemin + paramètres de requête).
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
 
-  // Déconnexion : on ferme la session Supabase puis on renvoie vers /login.
+  // Valeur du paramètre « dossier » dans l'URL (null = « Tous »).
+  const dossierParam = searchParams?.get("dossier") ?? null;
+
+  // Accès aux dossiers et aux candidatures (resynchronisation après suppression).
+  const { dossiers, ajouter, renommer, supprimer } = useDossiers();
+  const { recharger: rechargerCandidatures } = useCandidatures();
+
+  // États locaux pour la création et l'édition de dossiers.
+  const [creationOuverte, setCreationOuverte] = useState(false);
+  const [nouveauNom, setNouveauNom] = useState("");
+  const [editionId, setEditionId] = useState<string | null>(null);
+  const [editionNom, setEditionNom] = useState("");
+  const [aSupprimer, setASupprimer] = useState<Dossier | null>(null);
+
+  // Déconnexion : ferme la session Supabase puis renvoie vers /login.
   async function seDeconnecter() {
     const supabase = creerClientNavigateur();
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
+  }
+
+  // Création d'un nouveau dossier.
+  async function creerDossier() {
+    const nom = nouveauNom.trim();
+    if (!nom) return;
+    try {
+      await ajouter(nom);
+      setNouveauNom("");
+      setCreationOuverte(false);
+    } catch (e) {
+      console.error("Échec de la création du dossier :", e);
+    }
+  }
+
+  // Lance le mode édition pour un dossier.
+  function lancerEdition(dossier: Dossier) {
+    setEditionId(dossier.id);
+    setEditionNom(dossier.nom);
+  }
+
+  function annulerEdition() {
+    setEditionId(null);
+    setEditionNom("");
+  }
+
+  // Enregistre le nouveau nom d'un dossier.
+  async function enregistrerEdition() {
+    if (!editionId) return;
+    const nom = editionNom.trim();
+    if (!nom) return;
+    try {
+      await renommer(editionId, nom);
+      annulerEdition();
+    } catch (e) {
+      console.error("Échec du renommage :", e);
+    }
+  }
+
+  // Confirme et exécute la suppression d'un dossier.
+  async function confirmerSuppression() {
+    if (!aSupprimer) return;
+    const idSupprime = aSupprimer.id;
+    try {
+      await supprimer(idSupprime);
+      // Si on était en train de filtrer sur ce dossier, on revient à « Tous ».
+      if (pathname === "/candidatures" && dossierParam === idSupprime) {
+        router.push("/candidatures");
+      }
+      // Les candidatures qui étaient dans ce dossier ont vu leur dossier_id
+      // remis à NULL côté base ; on resynchronise le cache local.
+      await rechargerCandidatures();
+    } catch (e) {
+      console.error("Échec de la suppression :", e);
+    } finally {
+      setASupprimer(null);
+    }
+  }
+
+  // Indique si un lien de la section « Dossiers » est l'élément actif.
+  //   - target === null    → entrée « Tous » (active si aucun paramètre)
+  //   - target === <uuid>  → un dossier précis
+  function estDossierActif(target: string | null): boolean {
+    if (pathname !== "/candidatures") return false;
+    if (target === null) return !dossierParam;
+    return dossierParam === target;
+  }
+
+  // Classe CSS appliquée à un lien de dossier (actif vs. inactif), reprend
+  // exactement le style des onglets principaux pour rester cohérent.
+  function classeLienDossier(actif: boolean) {
+    return cn(
+      "flex flex-1 items-center gap-2 truncate rounded-md px-3 py-1.5 text-sm transition-colors",
+      actif
+        ? "bg-sidebar-accent font-medium text-primary"
+        : "text-foreground/70 hover:bg-sidebar-accent hover:text-foreground",
+    );
   }
 
   return (
@@ -41,11 +174,12 @@ export function Sidebar({ email }: { email: string }) {
         </Link>
       </div>
 
-      {/* Onglets de navigation */}
+      {/* Onglets principaux ---------------------------------------------- */}
       <nav className="flex flex-col gap-1 px-3">
         {navItems.map((item) => {
           const Icon = item.icon;
-          // Un onglet est « actif » si l'URL correspond à sa destination.
+          // L'onglet « Candidatures » reste actif quel que soit le filtre
+          // appliqué (cohérent avec « tu es dans la section Candidatures »).
           const isActive = pathname === item.href;
 
           return (
@@ -66,8 +200,183 @@ export function Sidebar({ email }: { email: string }) {
         })}
       </nav>
 
-      {/* Pied de la barre : email connecté + déconnexion (poussé tout en bas) */}
-      <div className="mt-auto border-t border-sidebar-border p-3">
+      {/* Section « Dossiers » -------------------------------------------- */}
+      <div className="mt-6 flex min-h-0 flex-1 flex-col px-3">
+        {/* En-tête de la section + bouton « + Nouveau dossier »
+            (en mode création, le bouton se transforme en mini-champ) */}
+        <div className="mb-2 flex items-center justify-between px-3">
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Dossiers
+          </span>
+          {!creationOuverte && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Nouveau dossier"
+              onClick={() => setCreationOuverte(true)}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+          )}
+        </div>
+
+        {creationOuverte && (
+          <div className="mb-2 flex items-center gap-1 px-2">
+            <Input
+              value={nouveauNom}
+              onChange={(e) => setNouveauNom(e.target.value)}
+              placeholder="Nom du dossier"
+              autoFocus
+              className="h-8"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  creerDossier();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setCreationOuverte(false);
+                  setNouveauNom("");
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Créer le dossier"
+              onClick={creerDossier}
+              disabled={!nouveauNom.trim()}
+            >
+              <Check className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Annuler"
+              onClick={() => {
+                setCreationOuverte(false);
+                setNouveauNom("");
+              }}
+            >
+              <X className="size-4 text-muted-foreground" />
+            </Button>
+          </div>
+        )}
+
+        {/* Liste : Tous, puis chaque dossier */}
+        <ul className="flex flex-col gap-0.5 overflow-y-auto pb-3">
+          {/* Entrée « Tous » (inclut aussi les candidatures sans dossier) */}
+          <li>
+            <Link
+              href="/candidatures"
+              className={classeLienDossier(estDossierActif(null))}
+            >
+              <Layers className="size-4" />
+              <span className="truncate">Tous</span>
+            </Link>
+          </li>
+
+          {/* Un item par dossier de l'utilisateur */}
+          {dossiers.map((dossier) => {
+            const actif = estDossierActif(dossier.id);
+            const enEdition = editionId === dossier.id;
+
+            return (
+              <li
+                key={dossier.id}
+                className="group/dossier flex items-center gap-1"
+              >
+                {enEdition ? (
+                  // Mode édition : champ + valider/annuler
+                  <div className="flex flex-1 items-center gap-1 px-2">
+                    <Input
+                      value={editionNom}
+                      onChange={(e) => setEditionNom(e.target.value)}
+                      className="h-8"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          enregistrerEdition();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          annulerEdition();
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Valider le nouveau nom"
+                      onClick={enregistrerEdition}
+                      disabled={!editionNom.trim()}
+                    >
+                      <Check className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Annuler l'édition"
+                      onClick={annulerEdition}
+                    >
+                      <X className="size-4 text-muted-foreground" />
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Lien vers la vue filtrée sur ce dossier */}
+                    <Link
+                      href={`/candidatures?dossier=${dossier.id}`}
+                      className={classeLienDossier(actif)}
+                    >
+                      <Folder className="size-4" />
+                      <span className="truncate">{dossier.nom}</span>
+                    </Link>
+
+                    {/* Menu « … » discret, visible au survol de la ligne
+                        (toujours visible quand le menu est ouvert) */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Actions du dossier ${dossier.nom}`}
+                          className="opacity-0 group-hover/dossier:opacity-100 aria-expanded:opacity-100 focus-visible:opacity-100"
+                        >
+                          <MoreHorizontal className="size-4 text-muted-foreground" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => lancerEdition(dossier)}
+                        >
+                          <Pencil className="size-4" />
+                          Renommer
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => setASupprimer(dossier)}
+                          className="text-danger focus:text-danger"
+                        >
+                          <Trash2 className="size-4" />
+                          Supprimer
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* Pied : email connecté + déconnexion ----------------------------- */}
+      <div className="border-t border-sidebar-border p-3">
         {email && (
           <p
             className="truncate px-2 pb-2 text-xs text-muted-foreground"
@@ -86,6 +395,34 @@ export function Sidebar({ email }: { email: string }) {
           Se déconnecter
         </Button>
       </div>
+
+      {/* Confirmation avant suppression d'un dossier --------------------- */}
+      <AlertDialog
+        open={aSupprimer !== null}
+        onOpenChange={(ouvert) => {
+          if (!ouvert) setASupprimer(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce dossier ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {aSupprimer
+                ? `Le dossier « ${aSupprimer.nom} » sera supprimé. Les candidatures qu'il contient ne seront pas supprimées : elles repasseront simplement « non classées ».`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmerSuppression}
+              className="bg-danger text-white hover:bg-danger/90"
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </aside>
   );
 }
