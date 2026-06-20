@@ -23,6 +23,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { StatutBadge } from "@/components/candidatures/statut-badge";
+import { RelanceBadge } from "@/components/candidatures/relance-badge";
+import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import { cn } from "@/lib/utils";
 import type { Candidature } from "@/lib/candidatures/types";
 
@@ -35,6 +37,7 @@ const colonnes = [
   "Dossier",
   "Date de candidature",
   "Prochaine action",
+  "Relance",
 ];
 
 // Transforme une date "AAAA-MM-JJ" en "JJ/MM/AAAA" pour l'affichage.
@@ -47,13 +50,19 @@ function formaterDate(date: string): string {
 
 type Props = {
   candidatures: Candidature[];
-  // Le total (non filtré) sert à différencier « aucune candidature du tout »
-  // de « aucune candidature dans ce dossier ».
+  // Le total GÉNÉRAL (toutes candidatures) sert à différencier « aucune
+  // candidature du tout » des autres cas vides.
   totalCandidatures: number;
+  // Le total DANS LE PÉRIMÈTRE (après filtre dossier, mais avant recherche /
+  // filtres / tri) : permet de distinguer « dossier vide » de « aucun
+  // résultat pour ces filtres ».
+  totalDansPerimetre: number;
   pretes: boolean;
   selection: Set<string>;
   etatToutSelectionner: boolean | "indeterminate";
   nomParDossierId: Map<string, string>;
+  // Date du jour ("AAAA-MM-JJ") pour calculer l'état des relances.
+  aujourdhui: string;
   onToggleLigne: (id: string, coche: boolean) => void;
   onToggleTous: (coche: boolean) => void;
   onModifier: (candidature: Candidature) => void;
@@ -63,10 +72,12 @@ type Props = {
 export function TableauView({
   candidatures,
   totalCandidatures,
+  totalDansPerimetre,
   pretes,
   selection,
   etatToutSelectionner,
   nomParDossierId,
+  aujourdhui,
   onToggleLigne,
   onToggleTous,
   onModifier,
@@ -118,7 +129,9 @@ export function TableauView({
               >
                 {totalCandidatures === 0
                   ? "Aucune candidature pour le moment. Cliquez sur « Ajouter une candidature » pour commencer."
-                  : "Aucune candidature dans ce dossier."}
+                  : totalDansPerimetre === 0
+                    ? "Aucune candidature dans ce dossier."
+                    : "Aucune candidature ne correspond à votre recherche ou à vos filtres."}
               </TableCell>
             </TableRow>
           )}
@@ -127,6 +140,15 @@ export function TableauView({
           {pretes &&
             candidatures.map((candidature) => {
               const estCochee = selection.has(candidature.id);
+              // État de la relance (en ignorant les candidatures terminées)
+              // → accent coloré à gauche de la ligne.
+              const etat = etatRelanceCandidature(candidature, aujourdhui);
+              const accentRelance =
+                etat === "retard"
+                  ? "border-l-2 border-l-danger"
+                  : etat === "aujourdhui"
+                    ? "border-l-2 border-l-warning"
+                    : "border-l-2 border-l-transparent";
               return (
                 <TableRow
                   key={candidature.id}
@@ -138,8 +160,13 @@ export function TableauView({
                   )}
                 >
                   {/* Case à cocher : on stoppe la propagation pour ne pas
-                      ouvrir le formulaire de modification en même temps. */}
-                  <TableCell onClick={(e) => e.stopPropagation()}>
+                      ouvrir le formulaire de modification en même temps.
+                      C'est aussi cette première cellule qui porte l'accent
+                      coloré de relance (bordure gauche). */}
+                  <TableCell
+                    onClick={(e) => e.stopPropagation()}
+                    className={accentRelance}
+                  >
                     <Checkbox
                       checked={estCochee}
                       onCheckedChange={(coche) =>
@@ -165,6 +192,20 @@ export function TableauView({
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {candidature.prochaineAction || "—"}
+                  </TableCell>
+                  {/* Relance : date de la prochaine action, mise en évidence
+                      selon qu'elle est en retard / aujourd'hui / à venir.
+                      « — » s'il n'y a pas de relance à suivre (pas de date, ou
+                      candidature terminée). */}
+                  <TableCell>
+                    {etat === "aucune" ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      <RelanceBadge
+                        candidature={candidature}
+                        aujourdhui={aujourdhui}
+                      />
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     {/* Bouton supprimer : on stoppe la propagation pour ne pas

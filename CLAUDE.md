@@ -200,8 +200,57 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
 4. **Kanban** : colonnes resserrées à **280px** (au lieu de 256px), `overscroll-x-contain`
    sur le board pour que le scroll horizontal ne déborde pas sur la page.
 
-Prochaine étape : **Phase 7** (à définir) — par ex. recherche/tri du tableau, édition
-du profil, statistiques avancées.
+**Phase 7 (recherche, filtres, tri + mise en évidence des relances) terminée.**
+Réalisé :
+
+1. **Logique centralisée** → `lib/candidatures/filtres.ts` (sans JSX, facile à
+   relire) : date du jour locale (`dateDuJourISO`), état d'une relance
+   (`etatRelance` / `etatRelanceCandidature` : `retard` / `aujourdhui` /
+   `avenir` / `aucune`), normalisation de texte sans accents
+   (`normaliserTexte`), prédicat de recherche (`correspondRecherche`) et tri
+   (`trierCandidatures`).
+2. **Recherche** (vue Tableau) : barre au-dessus du tableau, filtre **en direct**
+   sur l'entreprise ET le poste, **insensible à la casse et aux accents**
+   (« credit » trouve « Crédit »). Croix pour effacer.
+3. **Filtres** (vue Tableau) :
+   - **par statut, en multi-sélection** (petit menu déroulant à cocher, compteur,
+     « Effacer les filtres ») ;
+   - raccourci **« Relances à faire »** : ne montre que les candidatures dont la
+     date de relance est aujourd'hui ou passée (avec compteur) ;
+   - le filtre **par dossier** (barre latérale) n'est pas touché et se combine.
+4. **Tri** (vue Tableau) : par **date de candidature, entreprise (A→Z), date de
+   relance, statut**, avec bascule **croissant / décroissant**. « Par défaut
+   (plus récentes) » remet l'ordre d'origine. Les candidatures **sans date**
+   sont toujours rejetées en fin de liste.
+5. **Date de relance = champ existant réutilisé** : on s'appuie sur
+   `dateProchaineAction` (colonne `date_prochaine_action`, déjà en base) — **aucun
+   SQL / aucune migration**.
+6. **Mise en évidence des relances** (Tableau ET Kanban), via le composant
+   réutilisable `components/candidatures/relance-badge.tsx` :
+   - **en retard** (date passée) : pastille rouge « En retard » + barre rouge à
+     gauche de la ligne / carte ;
+   - **aujourd'hui** : pastille orange « Aujourd'hui » + barre orange ;
+   - **à venir / aucune** : neutre.
+   Nouvelle colonne **« Relance »** dans le tableau ; pastille sous la prochaine
+   action sur les cartes Kanban.
+7. **Candidatures terminées ignorées** : pour un statut **Accepté / Refusé /
+   Abandonné** (liste `STATUTS_TERMINES`), aucune relance n'est suivie — pas de
+   mise en évidence, exclue du compteur et du filtre « Relances à faire ». Règle
+   centralisée dans `etatRelanceCandidature`.
+8. **Découpage** : la barre d'outils est isolée dans
+   `components/candidatures/barre-outils-candidatures.tsx` (composant « piloté »,
+   sans état propre) ; l'orchestrateur `candidatures-view.tsx` tient l'état
+   (recherche, filtres, tri) et calcule deux listes : `candidaturesAffichees`
+   (filtre dossier seul → Kanban) et `candidaturesTableau` (+ recherche/filtres/
+   tri → Tableau).
+9. **Sécurité de la sélection** : la sélection multiple et la suppression en masse
+   ne portent que sur les lignes **réellement visibles** dans le tableau (après
+   recherche/filtres) — impossible de supprimer une candidature masquée. Au
+   passage, le reset de sélection au changement de dossier passe d'un `useEffect`
+   au pattern React « ajustement d'état pendant le rendu ».
+
+Prochaine étape : **Phase 8** (à définir) — par ex. édition du profil,
+statistiques avancées, rappels/notifications de relance.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =

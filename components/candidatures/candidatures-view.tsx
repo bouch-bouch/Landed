@@ -22,7 +22,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -40,9 +40,18 @@ import {
 import { CandidatureFormDialog } from "@/components/candidatures/candidature-form-dialog";
 import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
+import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
 import { cn } from "@/lib/utils";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
+import {
+  correspondRecherche,
+  dateDuJourISO,
+  relanceAFaire,
+  trierCandidatures,
+  type ChampTri,
+  type SensTri,
+} from "@/lib/candidatures/filtres";
 import type {
   Candidature,
   CandidatureSansId,
@@ -81,6 +90,20 @@ export function CandidaturesView() {
   // Sélection multiple (vue Tableau uniquement) : ensemble des id cochés.
   const [selection, setSelection] = useState<Set<string>>(new Set());
 
+  // --- Recherche / filtres / tri (vue Tableau uniquement) ---------------
+  const [recherche, setRecherche] = useState("");
+  // Filtre par statut (multi-sélection). Vide = aucun filtre (tous les statuts).
+  const [statutsFiltre, setStatutsFiltre] = useState<Set<Statut>>(new Set());
+  // Raccourci « Relances à faire » : ne montrer que les relances dues.
+  const [relancesAFaireSeulement, setRelancesAFaireSeulement] = useState(false);
+  // Tri : critère choisi (null = ordre par défaut) + sens.
+  const [champTri, setChampTri] = useState<ChampTri | null>(null);
+  const [sensTri, setSensTri] = useState<SensTri>("asc");
+
+  // Date du jour (format "AAAA-MM-JJ"), calculée une seule fois. Sert à
+  // déterminer l'état des relances (en retard / aujourd'hui / à venir).
+  const [aujourdhui] = useState<string>(() => dateDuJourISO());
+
   // Demande de suppression en masse (false = pas de demande en cours).
   const [confirmerSuppressionMultiple, setConfirmerSuppressionMultiple] =
     useState(false);
@@ -92,30 +115,75 @@ export function CandidaturesView() {
     return map;
   }, [dossiers]);
 
-  // Application du filtre par dossier.
+  // Application du filtre par dossier. C'est la base commune aux deux vues
+  // (le Kanban n'utilise QUE ce filtre — la recherche/le tri sont propres au
+  // Tableau).
   const candidaturesAffichees = useMemo(() => {
     if (!dossierParam) return candidatures;
     return candidatures.filter((c) => c.dossierId === dossierParam);
   }, [candidatures, dossierParam]);
 
-  // À chaque changement de filtre, on remet la sélection à zéro.
-  useEffect(() => {
-    setSelection(new Set());
-  }, [dossierParam]);
+  // Nombre de relances à faire dans le périmètre courant (dossier) — affiché
+  // sur le bouton « Relances à faire ».
+  const nbRelancesAFaire = useMemo(() => {
+    return candidaturesAffichees.filter((c) => relanceAFaire(c, aujourdhui))
+      .length;
+  }, [candidaturesAffichees, aujourdhui]);
 
-  // Sélection effective restreinte aux candidatures actuellement visibles.
+  // Liste affichée dans le TABLEAU : filtre dossier + recherche + statut +
+  // « relances à faire », puis tri. (Le Kanban, lui, reçoit
+  // « candidaturesAffichees » sans ces filtres.)
+  const candidaturesTableau = useMemo(() => {
+    let liste = candidaturesAffichees;
+
+    if (recherche.trim()) {
+      liste = liste.filter((c) => correspondRecherche(c, recherche));
+    }
+    if (statutsFiltre.size > 0) {
+      liste = liste.filter((c) => statutsFiltre.has(c.statut));
+    }
+    if (relancesAFaireSeulement) {
+      liste = liste.filter((c) => relanceAFaire(c, aujourdhui));
+    }
+    if (champTri) {
+      liste = trierCandidatures(liste, champTri, sensTri);
+    }
+    return liste;
+  }, [
+    candidaturesAffichees,
+    recherche,
+    statutsFiltre,
+    relancesAFaireSeulement,
+    champTri,
+    sensTri,
+    aujourdhui,
+  ]);
+
+  // À chaque changement de dossier, on remet la sélection à zéro. On utilise
+  // le pattern React « ajuster un état pendant le rendu » (plutôt qu'un effet)
+  // pour éviter un rendu en cascade : on mémorise le dossier précédent et, dès
+  // qu'il change, on vide la sélection.
+  const [dossierPrecedent, setDossierPrecedent] = useState(dossierParam);
+  if (dossierParam !== dossierPrecedent) {
+    setDossierPrecedent(dossierParam);
+    setSelection(new Set());
+  }
+
+  // Sélection effective restreinte aux candidatures ACTUELLEMENT visibles dans
+  // le tableau (donc après recherche/filtres). Garantit qu'on ne supprime
+  // jamais une candidature masquée par un filtre.
   const idsSelectionnesVisibles = useMemo(() => {
-    return candidaturesAffichees
+    return candidaturesTableau
       .filter((c) => selection.has(c.id))
       .map((c) => c.id);
-  }, [candidaturesAffichees, selection]);
+  }, [candidaturesTableau, selection]);
 
   const nombreSelectionne = idsSelectionnesVisibles.length;
 
-  // État visuel de la case « Tout sélectionner ».
+  // État visuel de la case « Tout sélectionner » (sur les lignes visibles).
   const etatToutSelectionner: boolean | "indeterminate" =
-    candidaturesAffichees.length > 0 &&
-    nombreSelectionne === candidaturesAffichees.length
+    candidaturesTableau.length > 0 &&
+    nombreSelectionne === candidaturesTableau.length
       ? true
       : nombreSelectionne > 0
         ? "indeterminate"
@@ -185,12 +253,34 @@ export function CandidaturesView() {
   function basculerToutSelectionner(coche: boolean) {
     setSelection((prev) => {
       const nouveau = new Set(prev);
-      for (const c of candidaturesAffichees) {
+      // On ne (dé)coche QUE les lignes actuellement visibles dans le tableau.
+      for (const c of candidaturesTableau) {
         if (coche) nouveau.add(c.id);
         else nouveau.delete(c.id);
       }
       return nouveau;
     });
+  }
+
+  // --- Handlers de la barre d'outils (recherche / filtres / tri) ---------
+
+  function basculerStatutFiltre(statut: Statut) {
+    setStatutsFiltre((prev) => {
+      const nouveau = new Set(prev);
+      if (nouveau.has(statut)) nouveau.delete(statut);
+      else nouveau.add(statut);
+      return nouveau;
+    });
+  }
+
+  function changerTri(champ: ChampTri | null) {
+    setChampTri(champ);
+    // En choisissant un nouveau critère, on repart en ordre croissant.
+    if (champ !== null) setSensTri("asc");
+  }
+
+  function basculerSensTri() {
+    setSensTri((s) => (s === "asc" ? "desc" : "asc"));
   }
 
   function executerSuppressionMultiple() {
@@ -229,6 +319,24 @@ export function CandidaturesView() {
         }
       />
 
+      {/* Barre d'outils (recherche / filtres / tri) : vue Tableau uniquement. */}
+      {vueParam === "tableau" && (
+        <BarreOutilsCandidatures
+          recherche={recherche}
+          onRechercheChange={setRecherche}
+          statutsFiltre={statutsFiltre}
+          onToggleStatut={basculerStatutFiltre}
+          onEffacerStatuts={() => setStatutsFiltre(new Set())}
+          relancesAFaireSeulement={relancesAFaireSeulement}
+          onToggleRelances={() => setRelancesAFaireSeulement((v) => !v)}
+          nbRelancesAFaire={nbRelancesAFaire}
+          champTri={champTri}
+          sensTri={sensTri}
+          onChangerTri={changerTri}
+          onToggleSens={basculerSensTri}
+        />
+      )}
+
       {/* Barre de sélection : visible uniquement en vue Tableau et si au
           moins une ligne est cochée. */}
       {vueParam === "tableau" && nombreSelectionne > 0 && (
@@ -265,17 +373,20 @@ export function CandidaturesView() {
           candidatures={candidaturesAffichees}
           pretes={pretes}
           nomParDossierId={nomParDossierId}
+          aujourdhui={aujourdhui}
           onCardClick={ouvrirModification}
           onStatutChange={changerStatut}
         />
       ) : (
         <TableauView
-          candidatures={candidaturesAffichees}
+          candidatures={candidaturesTableau}
           totalCandidatures={candidatures.length}
+          totalDansPerimetre={candidaturesAffichees.length}
           pretes={pretes}
           selection={selection}
           etatToutSelectionner={etatToutSelectionner}
           nomParDossierId={nomParDossierId}
+          aujourdhui={aujourdhui}
           onToggleLigne={basculerLigne}
           onToggleTous={basculerToutSelectionner}
           onModifier={ouvrirModification}

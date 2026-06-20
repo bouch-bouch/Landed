@@ -24,6 +24,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { RelanceBadge } from "@/components/candidatures/relance-badge";
+import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import { cn } from "@/lib/utils";
 import {
   STATUTS,
@@ -49,6 +51,8 @@ type Props = {
   candidatures: Candidature[];
   pretes: boolean;
   nomParDossierId: Map<string, string>;
+  // Date du jour ("AAAA-MM-JJ") pour mettre en évidence les relances.
+  aujourdhui: string;
   onCardClick: (candidature: Candidature) => void;
   onStatutChange: (id: string, nouveauStatut: Statut) => void;
 };
@@ -57,6 +61,7 @@ export function KanbanView({
   candidatures,
   pretes,
   nomParDossierId,
+  aujourdhui,
   onCardClick,
   onStatutChange,
 }: Props) {
@@ -123,6 +128,7 @@ export function KanbanView({
               statut={statut}
               cartes={candidaturesParStatut.get(statut) ?? []}
               nomParDossierId={nomParDossierId}
+              aujourdhui={aujourdhui}
               onCardClick={onCardClick}
             />
           ))}
@@ -140,6 +146,7 @@ export function KanbanView({
                 ? (nomParDossierId.get(carteDragee.dossierId) ?? null)
                 : null
             }
+            aujourdhui={aujourdhui}
             estDragee={false}
             estApercu
           />
@@ -157,11 +164,13 @@ function Colonne({
   statut,
   cartes,
   nomParDossierId,
+  aujourdhui,
   onCardClick,
 }: {
   statut: Statut;
   cartes: Candidature[];
   nomParDossierId: Map<string, string>;
+  aujourdhui: string;
   onCardClick: (c: Candidature) => void;
 }) {
   // Zone de dépôt : l'id du droppable = le statut (la carte lâchée ici
@@ -206,6 +215,7 @@ function Colonne({
               nomDossier={
                 c.dossierId ? (nomParDossierId.get(c.dossierId) ?? null) : null
               }
+              aujourdhui={aujourdhui}
               onClick={() => onCardClick(c)}
             />
           ))
@@ -222,10 +232,12 @@ function Colonne({
 function CarteDraggable({
   candidature,
   nomDossier,
+  aujourdhui,
   onClick,
 }: {
   candidature: Candidature;
   nomDossier: string | null;
+  aujourdhui: string;
   onClick: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -244,6 +256,7 @@ function CarteDraggable({
       <Carte
         candidature={candidature}
         nomDossier={nomDossier}
+        aujourdhui={aujourdhui}
         estDragee={isDragging}
       />
     </div>
@@ -258,11 +271,13 @@ function CarteDraggable({
 function Carte({
   candidature,
   nomDossier,
+  aujourdhui,
   estDragee,
   estApercu = false,
 }: {
   candidature: Candidature;
   nomDossier: string | null;
+  aujourdhui: string;
   estDragee: boolean;
   estApercu?: boolean;
 }) {
@@ -306,6 +321,14 @@ function Carte({
         <p className="mt-2 line-clamp-2 text-xs text-foreground/70 italic">
           → {candidature.prochaineAction}
         </p>
+      )}
+
+      {/* Relance datée : mise en évidence (en retard / aujourd'hui / à venir).
+          Rien pour les candidatures terminées ou sans date. */}
+      {etatRelanceCandidature(candidature, aujourdhui) !== "aucune" && (
+        <div className="mt-2">
+          <RelanceBadge candidature={candidature} aujourdhui={aujourdhui} />
+        </div>
       )}
     </div>
   );
