@@ -249,8 +249,38 @@ Réalisé :
    passage, le reset de sélection au changement de dossier passe d'un `useEffect`
    au pattern React « ajustement d'état pendant le rendu ».
 
-Prochaine étape : **Phase 8** (à définir) — par ex. édition du profil,
-statistiques avancées, rappels/notifications de relance.
+**Phase 8 (Dashboard = vraie vue de pilotage) terminée.** Lecture seule, aucun
+SQL. Réalisé :
+
+1. **Calcul des stats centralisé** → `lib/candidatures/stats.ts`
+   (`calculerStats`, pur, sans JSX) : indicateurs clés, répartition par statut
+   et niveaux de l'entonnoir, en une seule passe sur la liste.
+2. **Chiffres clés** → `components/dashboard/chiffres-cles.tsx` : 5 cartes —
+   Total, En cours (ni Refusé ni Abandonné), Entretiens (statut Entretien),
+   Offres (Offre reçue + Accepté), Relances à faire (date de relance aujourd'hui
+   ou passée). La carte « Relances » prend un accent orange si > 0. Les relances
+   réutilisent `relanceAFaire` (Phase 7) et **ignorent les candidatures
+   terminées**.
+3. **Répartition par statut** → `components/dashboard/repartition-statuts.tsx` :
+   une barre horizontale par statut (les 8), à la couleur du statut, avec
+   compteur. Barres CSS simples (aucune librairie de graphiques).
+4. **Entonnoir du pipeline** → `components/dashboard/entonnoir-pipeline.tsx` :
+   niveaux cumulatifs déduits du statut actuel — Postulé + ({Postulé, Relancé,
+   Entretien, Offre reçue, Accepté}) → Entretien + ({Entretien, Offre reçue,
+   Accepté}) → Offre + ({Offre reçue, Accepté}) → Accepté. Taux de conversion
+   affiché entre étapes. Refusé / Abandonné présentés à part comme « sorties ».
+   Mention discrète « Basé sur le statut actuel » (on ne stocke pas l'historique).
+5. **Périmètre par dossier** → `components/dashboard/selecteur-dossier.tsx` :
+   sélecteur en haut de page, piloté par l'URL (`/?dossier=<uuid>`, comme la page
+   Candidatures — partageable/bookmarkable). La barre latérale (spécifique à
+   `/candidatures`) n'est pas touchée.
+6. **Orchestrateur** → `components/candidatures/dashboard-view.tsx` réécrit : lit
+   le filtre dossier, calcule les stats du périmètre, gère l'état vide (aucune
+   candidature, ou dossier vide) et dispose les blocs (chiffres en haut ;
+   répartition + entonnoir côte à côte sur grand écran).
+
+Prochaine étape : **Phase 9** (à définir) — par ex. édition du profil,
+rappels/notifications de relance, export des données.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =

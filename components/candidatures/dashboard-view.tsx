@@ -1,72 +1,96 @@
 // =========================================================================
-// Vue Dashboard — cartes de statistiques (page « / »)
+// Vue Dashboard — vraie vue de pilotage (page « / »), LECTURE SEULE
 // -------------------------------------------------------------------------
-// Compte les vraies candidatures enregistrées et affiche 4 indicateurs :
-//   - Total candidatures
-//   - En cours (ni Accepté, ni Refusé, ni Abandonné)
-//   - Entretiens (un statut d'entretien)
-//   - Réponses reçues (l'entreprise a répondu, au-delà de « Postulé »)
+// Trois blocs, calculés à partir des vraies candidatures :
+//   1. Chiffres clés (total, en cours, entretiens, offres, relances à faire).
+//   2. Répartition par statut (une barre par statut).
+//   3. Entonnoir du pipeline (Postulé → Entretien → Offre → Accepté) + sorties.
+//
+// Périmètre : tous les dossiers par défaut, ou un dossier précis via l'URL
+// (« ?dossier=<uuid> »), choisi avec le sélecteur en haut de page. Aucune
+// écriture, aucun SQL : on ne fait que compter et afficher.
 // =========================================================================
 
 "use client";
 
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { SelecteurDossier } from "@/components/dashboard/selecteur-dossier";
+import { ChiffresCles } from "@/components/dashboard/chiffres-cles";
+import { RepartitionStatuts } from "@/components/dashboard/repartition-statuts";
+import { EntonnoirPipeline } from "@/components/dashboard/entonnoir-pipeline";
 import { useCandidatures } from "@/lib/candidatures/store";
-import {
-  STATUTS_ENTRETIEN,
-  STATUTS_REPONSE_RECUE,
-  STATUTS_TERMINES,
-} from "@/lib/candidatures/types";
+import { useDossiers } from "@/lib/dossiers/store";
+import { dateDuJourISO } from "@/lib/candidatures/filtres";
+import { calculerStats } from "@/lib/candidatures/stats";
 
 export function DashboardView() {
   const { candidatures, pretes } = useCandidatures();
+  const { dossiers } = useDossiers();
 
-  // Calcul des 4 indicateurs à partir de la liste réelle.
-  const total = candidatures.length;
-  const enCours = candidatures.filter(
-    (c) => !STATUTS_TERMINES.includes(c.statut),
-  ).length;
-  const entretiens = candidatures.filter((c) =>
-    STATUTS_ENTRETIEN.includes(c.statut),
-  ).length;
-  const reponses = candidatures.filter((c) =>
-    STATUTS_REPONSE_RECUE.includes(c.statut),
-  ).length;
+  // Filtre dossier piloté par l'URL (null = tous les dossiers).
+  const searchParams = useSearchParams();
+  const dossierParam = searchParams?.get("dossier") ?? null;
 
-  // Les 4 cartes à afficher.
-  const cartes = [
-    { label: "Total candidatures", valeur: total },
-    { label: "En cours", valeur: enCours },
-    { label: "Entretiens", valeur: entretiens },
-    { label: "Réponses reçues", valeur: reponses },
-  ];
+  // Date du jour (pour les relances), calculée une seule fois.
+  const [aujourdhui] = useState<string>(() => dateDuJourISO());
+
+  // Candidatures du périmètre courant (filtre dossier).
+  const candidaturesPerimetre = useMemo(() => {
+    if (!dossierParam) return candidatures;
+    return candidatures.filter((c) => c.dossierId === dossierParam);
+  }, [candidatures, dossierParam]);
+
+  // Toutes les statistiques affichées.
+  const stats = useMemo(
+    () => calculerStats(candidaturesPerimetre, aujourdhui),
+    [candidaturesPerimetre, aujourdhui],
+  );
+
+  // Nom du dossier courant (pour le titre / les messages), si filtré.
+  const nomDossier = dossierParam
+    ? (dossiers.find((d) => d.id === dossierParam)?.nom ?? null)
+    : null;
+
+  const description = dossierParam
+    ? nomDossier
+      ? `Statistiques du dossier « ${nomDossier} ».`
+      : "Ce dossier n'existe plus."
+    : "Vue d'ensemble de toutes vos candidatures.";
+
+  // État vide : aucune candidature dans le périmètre (et données chargées).
+  const vide = pretes && candidaturesPerimetre.length === 0;
 
   return (
     <div>
       <PageHeader
         title="Dashboard"
-        description="Vue d'ensemble de vos candidatures."
+        description={description}
+        action={<SelecteurDossier dossierParam={dossierParam} />}
       />
 
-      {/* Grille de cartes : 1 colonne sur mobile, 2 sur tablette, 4 sur grand écran */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cartes.map((carte) => (
-          <Card key={carte.label}>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {carte.label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {/* Tant que les données ne sont pas chargées, on affiche « — ». */}
-              <p className="text-3xl font-semibold text-foreground">
-                {pretes ? carte.valeur : "—"}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {vide ? (
+        <Card className="items-center py-16 text-center">
+          <p className="text-sm text-muted-foreground">
+            {candidatures.length === 0
+              ? "Aucune candidature pour le moment. Ajoutez-en depuis la page Candidatures pour voir vos statistiques apparaître ici."
+              : "Aucune candidature dans ce dossier."}
+          </p>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {/* 1. Chiffres clés */}
+          <ChiffresCles stats={stats} pretes={pretes} />
+
+          {/* 2 & 3 : répartition + entonnoir, côte à côte sur grand écran */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <RepartitionStatuts parStatut={stats.parStatut} pretes={pretes} />
+            <EntonnoirPipeline stats={stats} pretes={pretes} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
