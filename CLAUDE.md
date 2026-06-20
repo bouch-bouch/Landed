@@ -150,13 +150,52 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
    les candidatures actuellement visibles sont comptées et supprimées (impossible de
    supprimer accidentellement des candidatures d'un autre dossier).
 
-Prochaine étape : **Phase 5** (à définir) — par ex. recherche/tri du tableau, édition
+**Phase 5 (vue Kanban) terminée.** Réalisé :
+
+1. **Refactor de la vue Candidatures** : `components/candidatures/candidatures-view.tsx`
+   devient un orchestrateur (état partagé : formulaire, sélection, dialogues). La vue
+   liste est extraite dans `components/candidatures/tableau-view.tsx` (props-driven,
+   rendu strictement identique à avant), et la nouvelle vue est dans
+   `components/candidatures/kanban-view.tsx`.
+2. **Sélecteur Tableau / Kanban** dans l'en-tête de la page, piloté par l'URL
+   (`?vue=kanban`). Le filtre dossier est préservé en changeant de vue (URLs propres,
+   bookmarkables).
+3. **Board Kanban** : une colonne par statut (ordre des `STATUTS`), pastille de couleur
+   selon la charte, compteur de cartes par colonne, défilement horizontal pour les 11
+   colonnes. Chaque carte affiche l'entreprise, le poste, le dossier (si défini) et la
+   prochaine action ; bande colorée à gauche selon le statut.
+4. **Glisser-déposer** via **`@dnd-kit/core`** (nouvelle dépendance) : déplacer une
+   carte d'une colonne à une autre met à jour le statut de la candidature dans Supabase
+   (via `modifier` du store) — changement reflété aussi dans la vue Tableau. Sensor
+   avec `distance: 8` : un simple clic ouvre toujours le formulaire d'édition, seul un
+   vrai mouvement déclenche le drag. `DragOverlay` pour un retour visuel net.
+5. **Respect du filtre dossier** : le board affiche les mêmes candidatures que celles
+   visibles dans la vue Tableau (filtre `?dossier=<uuid>` appliqué en amont).
+
+**Phase 6 (simplification des statuts + affinage Kanban) terminée.** Réalisé :
+
+1. **Liste des statuts simplifiée** (8 au lieu de 11) — source unique dans
+   `lib/candidatures/types.ts` :
+   `À postuler · Postulé · Relancé · Entretien · Offre reçue · Accepté · Refusé · Abandonné`.
+   Les anciens « Entretien RH », « Entretien technique », « Entretien final » et
+   « Étude de cas » sont fusionnés en un seul « Entretien » (ton « attention » / ambre).
+2. **Pas de SQL nécessaire** : la colonne `statut` n'a aucune contrainte (`text` libre).
+   Les anciennes valeurs en base sont remappées **à la lecture** par `remapperStatut()`
+   dans `lib/candidatures/db.ts`. Quand l'utilisateur sauvegarde une vieille candidature,
+   la nouvelle valeur est réécrite en base — migration au fil de l'eau.
+3. **Filet de sécurité** : `remapperStatut()` défaut à « À postuler » si jamais une valeur
+   totalement inconnue traînait en base, pour qu'aucune candidature ne disparaisse de
+   l'affichage / des colonnes Kanban.
+4. **Kanban** : colonnes resserrées à **280px** (au lieu de 256px), `overscroll-x-contain`
+   sur le board pour que le scroll horizontal ne déborde pas sur la page.
+
+Prochaine étape : **Phase 7** (à définir) — par ex. recherche/tri du tableau, édition
 du profil, statistiques avancées.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
-> Accepté/Refusé/Abandonné ; « Entretiens » = un des statuts d'entretien (RH, technique, étude
-> de cas, final) ; « Réponses reçues » = l'entreprise a répondu (entretiens, offre, accepté,
-> refusé) — on exclut « Relancé » (c'est le candidat) et « Abandonné ».
+> Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =
+> l'entreprise a répondu (Entretien, Offre reçue, Accepté, Refusé) — on exclut « Relancé »
+> (c'est le candidat) et « Abandonné ».
 
 ## Workflow Git (à respecter à chaque session)
 

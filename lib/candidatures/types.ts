@@ -33,15 +33,18 @@ export const NIVEAUX_INTERET = ["Faible", "Moyen", "Élevé"] as const;
 export type NiveauInteret = (typeof NIVEAUX_INTERET)[number];
 
 // --- Statuts --------------------------------------------------------------
-// L'ordre ci-dessous suit la progression naturelle d'une candidature.
+// La liste ci-dessous suit la progression naturelle d'une candidature.
+// C'est la SEULE source de vérité : formulaire, badges du tableau, colonnes
+// du Kanban et cartes du Dashboard la lisent. Ne JAMAIS dupliquer ailleurs.
+//
+// Anciens statuts d'entretien (« Entretien RH/technique/final », « Étude de
+// cas ») fusionnés en un seul « Entretien ». Les anciennes valeurs encore
+// présentes en base sont remappées à la lecture (cf. lib/candidatures/db.ts).
 export const STATUTS = [
   "À postuler",
   "Postulé",
   "Relancé",
-  "Entretien RH",
-  "Entretien technique",
-  "Étude de cas",
-  "Entretien final",
+  "Entretien",
   "Offre reçue",
   "Accepté",
   "Refusé",
@@ -56,17 +59,14 @@ export type TonStatut = "neutre" | "info" | "attention" | "succes" | "danger";
 // Couleur associée à chaque statut. Sémantique :
 //  - gris   : pas encore lancé / abandonné
 //  - bleu   : candidature envoyée, en attente de réponse
-//  - ambre  : processus en cours (relance, entretiens…)
+//  - ambre  : processus en cours (relance, entretien…)
 //  - vert   : issue positive
 //  - rouge  : issue négative
 export const TON_PAR_STATUT: Record<Statut, TonStatut> = {
   "À postuler": "neutre",
   Postulé: "info",
   Relancé: "attention",
-  "Entretien RH": "attention",
-  "Entretien technique": "attention",
-  "Étude de cas": "attention",
-  "Entretien final": "attention",
+  Entretien: "attention",
   "Offre reçue": "succes",
   Accepté: "succes",
   Refusé: "danger",
@@ -75,13 +75,8 @@ export const TON_PAR_STATUT: Record<Statut, TonStatut> = {
 
 // --- Regroupements de statuts (utilisés par les cartes du Dashboard) -------
 
-// Statuts d'entretien (incluant l'étude de cas, qui fait partie du process).
-export const STATUTS_ENTRETIEN: Statut[] = [
-  "Entretien RH",
-  "Entretien technique",
-  "Étude de cas",
-  "Entretien final",
-];
+// Statuts considérés comme « entretien » (un seul désormais).
+export const STATUTS_ENTRETIEN: Statut[] = ["Entretien"];
 
 // Statuts considérés comme « terminés » : la candidature n'est plus active.
 export const STATUTS_TERMINES: Statut[] = ["Accepté", "Refusé", "Abandonné"];
@@ -89,10 +84,7 @@ export const STATUTS_TERMINES: Statut[] = ["Accepté", "Refusé", "Abandonné"];
 // Statuts qui signifient que l'entreprise a répondu (au-delà du simple « Postulé »).
 // On exclut « Relancé » (c'est le candidat qui relance) et « Abandonné ».
 export const STATUTS_REPONSE_RECUE: Statut[] = [
-  "Entretien RH",
-  "Entretien technique",
-  "Étude de cas",
-  "Entretien final",
+  "Entretien",
   "Offre reçue",
   "Accepté",
   "Refusé",

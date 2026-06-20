@@ -11,6 +11,7 @@
 // =========================================================================
 
 import { creerClientNavigateur } from "@/lib/supabase/client";
+import { STATUTS } from "./types";
 import type {
   Candidature,
   CandidatureSansId,
@@ -21,6 +22,32 @@ import type {
 } from "./types";
 
 const TABLE = "candidatures";
+
+// Ensemble des statuts valides actuels (lookup O(1) pour la sécurité).
+const STATUTS_VALIDES = new Set<string>(STATUTS);
+
+// Remappe les anciennes valeurs de statut (avant la simplification de la
+// Phase 6) vers les nouvelles. Évite que des candidatures historiques
+// disparaissent de l'affichage ou tombent dans une colonne Kanban inconnue.
+//
+// Quand l'utilisateur sauvegarde une telle candidature, la valeur remappée
+// est réécrite en base — la migration se fait donc « au fil de l'eau ».
+function remapperStatut(brut: string): Statut {
+  // Les 4 anciens statuts d'entretien → unique « Entretien ».
+  if (
+    brut === "Entretien RH" ||
+    brut === "Entretien technique" ||
+    brut === "Entretien final" ||
+    brut === "Étude de cas"
+  ) {
+    return "Entretien";
+  }
+  // Valeur reconnue : on la garde telle quelle.
+  if (STATUTS_VALIDES.has(brut)) return brut as Statut;
+  // Valeur totalement inattendue : on défaut à « À postuler » pour que la
+  // candidature reste visible et corrigeable depuis le formulaire.
+  return "À postuler";
+}
 
 // Forme d'une ligne telle qu'elle existe dans la base de données.
 type LigneBdd = {
@@ -52,7 +79,7 @@ function ligneVersCandidature(ligne: LigneBdd): Candidature {
     poste: ligne.poste,
     typeContrat: ligne.type_contrat as TypeContrat,
     localisation: ligne.localisation ?? "",
-    statut: ligne.statut as Statut,
+    statut: remapperStatut(ligne.statut),
     dateCandidature: ligne.date_candidature ?? "",
     source: ligne.source as Source,
     prochaineAction: ligne.prochaine_action ?? "",
