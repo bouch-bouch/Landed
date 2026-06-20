@@ -131,8 +131,27 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
 8. **Composant utilitaire** `components/ui/dropdown-menu.tsx` (petit menu Radix, ajouté
    pour le menu « … » des dossiers ; réutilisable ailleurs).
 
-Prochaine étape : **Phase 4** (à définir) — par ex. recherche/tri/filtres du tableau,
-édition du profil, ou déploiement en ligne (Vercel).
+**Phase 4 (suppression en masse) terminée.** Réalisé :
+
+1. **Composant `Checkbox`** → `components/ui/checkbox.tsx` (Radix UI, gère les trois
+   états : non cochée / cochée / indéterminée — ce dernier sert à l'en-tête quand seules
+   quelques lignes sont cochées).
+2. **Suppression en lot côté base** → `lib/candidatures/db.ts` (`supprimerCandidatures(ids)`,
+   un seul appel `delete().in("id", …)`) + exposée via `supprimerPlusieurs` dans
+   `lib/candidatures/store.tsx`.
+3. **UI dans le tableau** → `components/candidatures/candidatures-view.tsx` : une colonne
+   case à cocher au début, une case « tout sélectionner » dans l'en-tête (limitée aux
+   candidatures **actuellement affichées**, donc respecte le filtre par dossier).
+4. **Barre d'action** qui apparaît dès qu'au moins une ligne est cochée : compteur,
+   bouton « Annuler la sélection », bouton rouge « Supprimer la sélection (N) ».
+5. **Confirmation explicite** avant suppression (AlertDialog), avec rappel du nombre exact
+   et du caractère irréversible.
+6. **Sécurités** : la sélection est remise à zéro à chaque changement de dossier ; seules
+   les candidatures actuellement visibles sont comptées et supprimées (impossible de
+   supprimer accidentellement des candidatures d'un autre dossier).
+
+Prochaine étape : **Phase 5** (à définir) — par ex. recherche/tri du tableau, édition
+du profil, statistiques avancées.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = un des statuts d'entretien (RH, technique, étude

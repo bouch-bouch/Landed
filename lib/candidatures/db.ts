@@ -143,3 +143,13 @@ export async function supprimerCandidature(id: string): Promise<void> {
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
   if (error) throw error;
 }
+
+// Supprime plusieurs candidatures d'un coup, par leurs identifiants. Un seul
+// appel à la base : « delete where id in (...) ». La RLS s'applique toujours
+// — un utilisateur ne peut supprimer que les siennes.
+export async function supprimerCandidatures(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const supabase = creerClientNavigateur();
+  const { error } = await supabase.from(TABLE).delete().in("id", ids);
+  if (error) throw error;
+}

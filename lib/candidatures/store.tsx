@@ -23,6 +23,7 @@ import {
   listerCandidatures,
   majCandidature,
   supprimerCandidature,
+  supprimerCandidatures,
 } from "./db";
 import { creerClientNavigateur } from "@/lib/supabase/client";
 
@@ -34,6 +35,8 @@ type ContexteCandidatures = {
   ajouter: (donnees: CandidatureSansId) => void;
   modifier: (id: string, donnees: CandidatureSansId) => void;
   supprimer: (id: string) => void;
+  // Suppression en lot (case à cocher → bouton « Supprimer la sélection »).
+  supprimerPlusieurs: (ids: string[]) => void;
   // Force un rechargement complet depuis la base. Utile par exemple quand un
   // dossier est supprimé : les candidatures qui y étaient repassent côté base
   // à « non classées » (ON DELETE SET NULL) — il faut resynchroniser le cache.
@@ -110,9 +113,31 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
       });
   }
 
+  // Supprime plusieurs candidatures (par ids) en un seul appel à la base.
+  function supprimerPlusieurs(ids: string[]) {
+    if (ids.length === 0) return;
+    const idsSet = new Set(ids);
+    supprimerCandidatures(ids)
+      .then(() =>
+        setCandidatures((liste) => liste.filter((c) => !idsSet.has(c.id))),
+      )
+      .catch((e) => {
+        console.error("Échec de la suppression multiple :", e);
+        recharger();
+      });
+  }
+
   return (
     <Contexte.Provider
-      value={{ candidatures, pretes, ajouter, modifier, supprimer, recharger }}
+      value={{
+        candidatures,
+        pretes,
+        ajouter,
+        modifier,
+        supprimer,
+        supprimerPlusieurs,
+        recharger,
+      }}
     >
       {children}
     </Contexte.Provider>
