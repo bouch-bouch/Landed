@@ -15,6 +15,15 @@ import { NextResponse, type NextRequest } from "next/server";
 const CHEMINS_PUBLICS = ["/login", "/signup"];
 
 export async function gererSession(request: NextRequest) {
+  // Routes « techniques » appelées par des machines (tâches planifiées Vercel),
+  // pas par un utilisateur connecté : on les laisse passer sans vérifier de
+  // session. Elles assurent elles-mêmes leur propre sécurité (ex. la route
+  // /api/cron/relances exige l'en-tête « Authorization: Bearer <CRON_SECRET> »
+  // en production).
+  if (request.nextUrl.pathname.startsWith("/api/cron")) {
+    return NextResponse.next({ request });
+  }
+
   // Réponse de base : on laisse passer la requête.
   let response = NextResponse.next({ request });
 

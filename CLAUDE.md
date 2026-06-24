@@ -279,8 +279,53 @@ SQL. Réalisé :
    candidature, ou dossier vide) et dispose les blocs (chiffres en haut ;
    répartition + entonnoir côte à côte sur grand écran).
 
-Prochaine étape : **Phase 9** (à définir) — par ex. édition du profil,
-rappels/notifications de relance, export des données.
+**Phase 9 (rappels de relance par email) terminée.** Aucun SQL, aucune
+modification de base. Réalisé :
+
+1. **Librairie** : ajout du paquet `resend` (envoi d'emails transactionnels).
+2. **Route serveur** → `app/api/cron/relances/route.ts` (Route Handler GET,
+   `dynamic = "force-dynamic"`). Logique :
+   - client Supabase « admin » créé avec la **clé service role**
+     (`SUPABASE_SERVICE_ROLE_KEY`) → contourne la RLS, voit les candidatures de
+     **tous** les utilisateurs ;
+   - sélectionne les relances **dues** : `date_prochaine_action` non nulle et
+     ≤ aujourd'hui (`dateDuJourISO`), puis exclut en JS les statuts terminés
+     (`STATUTS_TERMINES` : Accepté / Refusé / Abandonné) — mêmes critères que le
+     filtre « Relances à faire » de la Phase 7 ;
+   - regroupe **par utilisateur**, récupère l'email via
+     `supabase.auth.admin.getUserById` ;
+   - envoie **un seul email récap** par utilisateur ayant au moins une relance
+     (rien si aucune), via Resend, `from: "Landed <onboarding@resend.dev>"`,
+     template HTML sobre à la charte (crème/blanc/noir/orange) listant
+     Entreprise — Poste — Date de relance — Action + bouton « Ouvrir Landed »
+     (lien construit depuis l'origine de la requête) ;
+   - **robuste** : un échec d'envoi est loggué et n'interrompt pas les autres ;
+     cas vides gérés ; renvoie un JSON court
+     (`relancesTrouvees`, `utilisateursConcernes`, `emailsEnvoyes`).
+3. **Sécurité de la route** : en **production**, exige l'en-tête
+   `Authorization: Bearer <CRON_SECRET>` (sinon 401) — Vercel Cron l'envoie
+   automatiquement. En **développement**, déclenchement autorisé **sans token**
+   (test en ouvrant `http://localhost:3000/api/cron/relances`).
+4. **Aucune colonne « déjà notifié »** pour l'instant : récap quotidien simple,
+   à affiner plus tard.
+5. **Middleware** → `lib/supabase/middleware.ts` : les routes `/api/cron…` sont
+   laissées passer sans session (sinon redirigées vers `/login`). Elles
+   assurent leur propre sécurité (le `CRON_SECRET` ci-dessus).
+6. **Déclencheur quotidien** → `vercel.json` (nouveau) : tâche planifiée
+   appelant `/api/cron/relances` une fois par jour, `schedule: "0 7 * * *"`
+   (7h UTC ≈ 9h Paris ; plan gratuit Vercel = une exécution/jour, en UTC).
+7. **Nouvelles variables d'environnement** (à mettre dans `.env.local` en local
+   et dans Vercel en production, **jamais** en dur, **jamais** préfixées
+   `NEXT_PUBLIC_` pour les secrètes) : `RESEND_API_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase : Project Settings → API →
+   `service_role`), `CRON_SECRET`.
+
+> Limite connue (mode test Resend) : avec l'expéditeur `onboarding@resend.dev`,
+> l'email n'arrive que sur l'adresse du compte Resend. Pour envoyer à tout le
+> monde, il faudra vérifier un domaine dans Resend.
+
+Prochaine étape : **Phase 10** (à définir) — par ex. édition du profil,
+domaine d'envoi vérifié + suivi « déjà notifié », export des données.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =
