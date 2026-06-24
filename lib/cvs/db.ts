@@ -1,0 +1,230 @@
+// =========================================================================
+// Accès aux CV : table « cvs » (base) + bucket privé « cv » (Storage)
+// -------------------------------------------------------------------------
+// Ce fichier centralise toutes les opérations sur les CV :
+//   - lister les CV de l'utilisateur,
+//   - valider un fichier avant envoi (format + taille),
+//   - envoyer un fichier (Storage) puis enregistrer sa ligne (base),
+//   - générer un lien de téléchargement temporaire (bucket privé → lien signé),
+//   - supprimer un CV (fichier + ligne),
+//   - définir / changer le libellé et le CV principal.
+//
+// Convention de chemin de stockage : « {user_id}/{uuid}.{extension} ». Les
+// règles de sécurité du Storage (cf. supabase/migration_cv.sql) s'appuient sur
+// le premier segment du chemin (l'identifiant de l'utilisateur).
+// =========================================================================
+
+import { creerClientNavigateur } from "@/lib/supabase/client";
+import {
+  EXTENSIONS_AUTORISEES,
+  TAILLE_MAX_OCTETS,
+  TYPES_MIME_AUTORISES,
+  type Cv,
+} from "./types";
+
+const TABLE = "cvs";
+const BUCKET = "cv";
+
+// Forme d'une ligne telle qu'elle existe dans la base de données.
+type LigneBdd = {
+  id: string;
+  label: string | null;
+  file_name: string;
+  storage_path: string;
+  file_size: number | null;
+  mime_type: string | null;
+  is_primary: boolean;
+  created_at: string;
+};
+
+// Base de données → objet « Cv » utilisé dans l'app.
+function ligneVersCv(ligne: LigneBdd): Cv {
+  return {
+    id: ligne.id,
+    label: ligne.label ?? "",
+    fileName: ligne.file_name,
+    storagePath: ligne.storage_path,
+    fileSize: ligne.file_size ?? 0,
+    mimeType: ligne.mime_type ?? "",
+    isPrimary: ligne.is_primary,
+    createdAt: ligne.created_at,
+  };
+}
+
+// --- Validation d'un fichier avant envoi ----------------------------------
+// Renvoie un message d'erreur (en français) si le fichier est invalide, ou
+// « null » si tout va bien. On vérifie l'extension ET le type MIME, ainsi que
+// la taille maximale.
+export function validerFichier(fichier: File): string | null {
+  // Taille
+  if (fichier.size > TAILLE_MAX_OCTETS) {
+    return "Le fichier dépasse la taille maximale de 5 Mo.";
+  }
+
+  // Extension (dernier morceau après le point, en minuscules)
+  const extension = fichier.name.split(".").pop()?.toLowerCase() ?? "";
+  const extensionOk = (EXTENSIONS_AUTORISEES as readonly string[]).includes(
+    extension,
+  );
+
+  // Type MIME (certains navigateurs laissent ce champ vide : dans ce cas on se
+  // contente de l'extension).
+  const typeOk =
+    !fichier.type ||
+    (TYPES_MIME_AUTORISES as readonly string[]).includes(fichier.type);
+
+  if (!extensionOk || !typeOk) {
+    return "Format non accepté. Seuls les fichiers PDF, DOC et DOCX sont autorisés.";
+  }
+
+  return null;
+}
+
+// Récupère l'identifiant de l'utilisateur connecté (nécessaire pour construire
+// le chemin de stockage « {user_id}/… »).
+async function idUtilisateurConnecte(): Promise<string> {
+  const supabase = creerClientNavigateur();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Utilisateur non connecté.");
+  return user.id;
+}
+
+// --- Lister les CV de l'utilisateur connecté ------------------------------
+// Triés : le CV principal d'abord, puis du plus récent au plus ancien.
+export async function listerCvs(): Promise<Cv[]> {
+  const supabase = creerClientNavigateur();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .order("is_primary", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []).map((ligne) => ligneVersCv(ligne as LigneBdd));
+}
+
+// --- Envoyer un CV (Storage) puis enregistrer sa ligne (base) -------------
+// 1. Construit un chemin unique « {user_id}/{uuid}.{extension} ».
+// 2. Envoie le fichier dans le bucket privé.
+// 3. Insère la ligne décrivant le CV.
+// Si « principal » est vrai, les autres CV de l'utilisateur perdent leur
+// statut « principal » (il ne peut y en avoir qu'un).
+//
+// Sécurité : si l'insertion en base échoue après l'envoi du fichier, on tente
+// de supprimer le fichier pour ne pas laisser de fichier « orphelin ».
+export async function uploaderCv(
+  fichier: File,
+  label: string,
+  principal: boolean,
+): Promise<Cv> {
+  const supabase = creerClientNavigateur();
+  const userId = await idUtilisateurConnecte();
+
+  const extension = fichier.name.split(".").pop()?.toLowerCase() ?? "bin";
+  const identifiantFichier = crypto.randomUUID();
+  const chemin = `${userId}/${identifiantFichier}.${extension}`;
+
+  // 1 + 2) Envoi du fichier dans le bucket privé.
+  const { error: erreurUpload } = await supabase.storage
+    .from(BUCKET)
+    .upload(chemin, fichier, {
+      contentType: fichier.type || undefined,
+      upsert: false,
+    });
+  if (erreurUpload) throw erreurUpload;
+
+  // Si ce CV doit devenir le principal, on retire d'abord le statut
+  // « principal » des autres CV de l'utilisateur.
+  if (principal) {
+    const { error: erreurReset } = await supabase
+      .from(TABLE)
+      .update({ is_primary: false })
+      .eq("user_id", userId)
+      .eq("is_primary", true);
+    // Une erreur ici n'est pas bloquante pour l'envoi, mais on la signale.
+    if (erreurReset) {
+      console.error(
+        "Impossible de réinitialiser l'ancien CV principal :",
+        erreurReset,
+      );
+    }
+  }
+
+  // 3) Enregistrement de la ligne décrivant le CV.
+  const { data, error: erreurInsert } = await supabase
+    .from(TABLE)
+    .insert({
+      label: label.trim() || null,
+      file_name: fichier.name,
+      storage_path: chemin,
+      file_size: fichier.size,
+      mime_type: fichier.type || null,
+      is_primary: principal,
+    })
+    .select("*")
+    .single();
+
+  // En cas d'échec d'insertion : on retire le fichier déjà envoyé.
+  if (erreurInsert) {
+    await supabase.storage.from(BUCKET).remove([chemin]);
+    throw erreurInsert;
+  }
+
+  return ligneVersCv(data as LigneBdd);
+}
+
+// --- Générer un lien de téléchargement temporaire -------------------------
+// Le bucket étant privé, on crée un lien « signé » valable quelques minutes.
+// L'option « download » force le téléchargement avec le nom d'origine.
+export async function genererLienTelechargement(cv: Cv): Promise<string> {
+  const supabase = creerClientNavigateur();
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(cv.storagePath, 60, { download: cv.fileName });
+
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+// --- Supprimer un CV (fichier + ligne) ------------------------------------
+// On supprime d'abord le fichier du Storage, puis la ligne en base. Si la
+// suppression du fichier échoue, on s'arrête (on ne veut pas perdre la trace
+// d'un fichier encore présent).
+export async function supprimerCv(cv: Cv): Promise<void> {
+  const supabase = creerClientNavigateur();
+
+  const { error: erreurFichier } = await supabase.storage
+    .from(BUCKET)
+    .remove([cv.storagePath]);
+  if (erreurFichier) throw erreurFichier;
+
+  const { error: erreurLigne } = await supabase
+    .from(TABLE)
+    .delete()
+    .eq("id", cv.id);
+  if (erreurLigne) throw erreurLigne;
+}
+
+// --- Définir un CV comme principal ----------------------------------------
+// Retire le statut « principal » de tous les CV de l'utilisateur, puis
+// l'attribue à celui demandé. (Utilisé par le lien discret « Définir comme
+// CV principal » sur les versions secondaires.)
+export async function definirCvPrincipal(id: string): Promise<void> {
+  const supabase = creerClientNavigateur();
+  const userId = await idUtilisateurConnecte();
+
+  const { error: erreurReset } = await supabase
+    .from(TABLE)
+    .update({ is_primary: false })
+    .eq("user_id", userId)
+    .eq("is_primary", true);
+  if (erreurReset) throw erreurReset;
+
+  const { error: erreurSet } = await supabase
+    .from(TABLE)
+    .update({ is_primary: true })
+    .eq("id", id);
+  if (erreurSet) throw erreurSet;
+}

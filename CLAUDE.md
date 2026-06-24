@@ -324,8 +324,43 @@ modification de base. Réalisé :
 > l'email n'arrive que sur l'adresse du compte Resend. Pour envoyer à tout le
 > monde, il faudra vérifier un domaine dans Resend.
 
-Prochaine étape : **Phase 10** (à définir) — par ex. édition du profil,
-domaine d'envoi vérifié + suivi « déjà notifié », export des données.
+**Phase 10 (espace Profil + stockage des CV) terminée.** Réalisé :
+
+1. **SQL séparé** (exécuté à la main dans Supabase) →
+   `supabase/migration_cv.sql` :
+   - bucket de stockage **privé** « cv » (`public = false`) ;
+   - table **`cvs`** (`id`, `user_id`, `label`, `file_name`, `storage_path`,
+     `file_size`, `mime_type`, `is_primary`, `created_at`) ;
+   - **RLS** sur `cvs` (chacun ne voit/gère que ses lignes) ;
+   - **policies Storage** sur le bucket « cv » basées sur la convention de
+     chemin « {user_id}/{fichier} » (`(storage.foldername(name))[1] =
+     auth.uid()::text`) : lecture / envoi / mise à jour / suppression limitées
+     à ses propres fichiers.
+2. **Modèle & contraintes** → `lib/cvs/types.ts` : type `Cv` ; formats
+   autorisés **PDF / DOC / DOCX**, taille max **5 Mo** (constantes partagées).
+3. **Accès base + Storage** → `lib/cvs/db.ts` : `validerFichier` (format +
+   taille), `listerCvs`, `uploaderCv` (envoi du fichier sous
+   « {user_id}/{uuid}.{ext} » puis insertion de la ligne ; rollback du fichier
+   si l'insertion échoue), `genererLienTelechargement` (lien **signé**
+   temporaire car bucket privé, avec nom d'origine), `supprimerCv` (fichier
+   **et** ligne), `definirCvPrincipal`. Un seul CV `is_primary` à la fois.
+4. **Navigation** → entrée **« Profil »** ajoutée dans `lib/navigation.ts`
+   (icône `User`).
+5. **Page** → `app/(app)/profil/page.tsx` + composant
+   `components/profil/profil-view.tsx` (état local, pas de provider global) :
+   - **aucun CV** → zone d'envoi (glisser-déposer ou bouton) ; le 1er CV
+     devient `is_primary` ;
+   - **un CV** → carte « Mon CV » (nom, date, taille) + **Télécharger /
+     Remplacer / Supprimer** ;
+   - lien discret **« + Ajouter une autre version »** (libellé optionnel,
+     ex. « PE ») ; versions secondaires listées, promouvables en principal ;
+   - validation avant envoi (message clair), confirmation avant suppression,
+     états vides/chargement/erreurs gérés. Charte respectée.
+6. **Aucune modification de l'authentification.**
+
+Prochaine étape : **Phase 11** (à définir) — par ex. domaine d'envoi vérifié
+(Resend) + suivi « déjà notifié », export des données, édition du profil
+(nom, préférences).
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =

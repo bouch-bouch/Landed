@@ -5,7 +5,12 @@
 // toucher au code de la barre latérale.
 // =========================================================================
 
-import { LayoutDashboard, Briefcase, type LucideIcon } from "lucide-react";
+import {
+  LayoutDashboard,
+  Briefcase,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 
 // Description d'un onglet de navigation.
 export type NavItem = {
@@ -25,5 +30,10 @@ export const navItems: NavItem[] = [
     title: "Candidatures",
     href: "/candidatures",
     icon: Briefcase,
+  },
+  {
+    title: "Profil",
+    href: "/profil",
+    icon: User,
   },
 ];

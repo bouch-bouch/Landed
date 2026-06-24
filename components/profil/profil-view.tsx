@@ -1,0 +1,601 @@
+// =========================================================================
+// Vue Profil — gestion du CV de l'utilisateur
+// -------------------------------------------------------------------------
+// Pensée pour le cas courant : UN seul CV.
+//   - Aucun CV   → une zone d'envoi (glisser-déposer ou bouton).
+//   - Un CV      → « Mon CV » : nom + date + Télécharger / Remplacer / Supprimer.
+//   - Discrètement, un lien « + Ajouter une autre version » permet d'envoyer
+//     des CV supplémentaires, chacun avec un libellé optionnel (ex. « PE »).
+//
+// Stockage : fichier dans le bucket privé « cv », ligne dans la table « cvs »
+// (voir lib/cvs/db.ts). Téléchargement via lien signé temporaire. Suppression
+// du fichier ET de la ligne.
+// =========================================================================
+
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  Download,
+  FileText,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Star,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
+import {
+  definirCvPrincipal,
+  genererLienTelechargement,
+  listerCvs,
+  supprimerCv,
+  uploaderCv,
+  validerFichier,
+} from "@/lib/cvs/db";
+import { ACCEPT_FICHIER, type Cv } from "@/lib/cvs/types";
+
+// --- Petits utilitaires d'affichage ---------------------------------------
+
+// Affiche une taille de fichier en Ko ou Mo (lisible).
+function tailleLisible(octets: number): string {
+  if (!octets) return "";
+  if (octets < 1024 * 1024) return `${Math.round(octets / 1024)} Ko`;
+  return `${(octets / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+}
+
+// Affiche une date ISO au format français « 24 juin 2026 ».
+function dateLisible(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
+export function ProfilView() {
+  // Liste des CV de l'utilisateur, état de chargement et messages d'erreur.
+  const [cvs, setCvs] = useState<Cv[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState<string>("");
+
+  // Envoi en cours (désactive les boutons et affiche un indicateur).
+  const [envoiEnCours, setEnvoiEnCours] = useState(false);
+
+  // Zone « + Ajouter une autre version » (repliée par défaut pour rester sobre).
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
+  const [labelAjout, setLabelAjout] = useState("");
+
+  // CV en attente de confirmation de suppression.
+  const [aSupprimer, setASupprimer] = useState<Cv | null>(null);
+
+  // Champs <input type="file"> cachés, déclenchés par nos propres boutons.
+  const refRemplacer = useRef<HTMLInputElement>(null);
+  const refAjouter = useRef<HTMLInputElement>(null);
+
+  // Survol de la zone de dépôt (pour le retour visuel du glisser-déposer).
+  const [surVol, setSurVol] = useState(false);
+
+  // Chargement initial de la liste des CV.
+  useEffect(() => {
+    charger();
+  }, []);
+
+  async function charger() {
+    try {
+      setCvs(await listerCvs());
+    } catch (e) {
+      console.error("Échec du chargement des CV :", e);
+      setErreur("Impossible de charger vos CV. Réessayez plus tard.");
+    } finally {
+      setChargement(false);
+    }
+  }
+
+  // CV principal (« Mon CV ») et autres versions.
+  const cvPrincipal = cvs.find((c) => c.isPrimary) ?? null;
+  const autresVersions = cvs.filter((c) => c.id !== cvPrincipal?.id);
+
+  // Cœur de l'envoi : valide le fichier puis l'envoie.
+  //   - principal : ce CV devient « Mon CV ».
+  //   - remplaceId : si fourni, l'ancien CV à supprimer après l'envoi
+  //                  (utilisé par « Remplacer »).
+  async function envoyer(
+    fichier: File,
+    options: { label?: string; principal: boolean; remplace?: Cv | null },
+  ) {
+    setErreur("");
+
+    // Validation (format + taille).
+    const messageErreur = validerFichier(fichier);
+    if (messageErreur) {
+      setErreur(messageErreur);
+      return;
+    }
+
+    setEnvoiEnCours(true);
+    try {
+      await uploaderCv(fichier, options.label ?? "", options.principal);
+
+      // « Remplacer » : on supprime l'ancien CV une fois le nouveau en place.
+      if (options.remplace) {
+        try {
+          await supprimerCv(options.remplace);
+        } catch (e) {
+          console.error("Échec de la suppression de l'ancien CV :", e);
+        }
+      }
+
+      // On recharge la liste et on referme la zone d'ajout.
+      await charger();
+      setAjoutOuvert(false);
+      setLabelAjout("");
+    } catch (e) {
+      console.error("Échec de l'envoi du CV :", e);
+      setErreur("L'envoi a échoué. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setEnvoiEnCours(false);
+    }
+  }
+
+  // Téléchargement : génère un lien signé temporaire puis déclenche le
+  // téléchargement avec le nom d'origine.
+  async function telecharger(cv: Cv) {
+    setErreur("");
+    try {
+      const url = await genererLienTelechargement(cv);
+      const lien = document.createElement("a");
+      lien.href = url;
+      lien.rel = "noopener";
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+    } catch (e) {
+      console.error("Échec de la génération du lien :", e);
+      setErreur("Impossible de générer le lien de téléchargement.");
+    }
+  }
+
+  // Confirme et exécute la suppression d'un CV (fichier + ligne).
+  async function confirmerSuppression() {
+    if (!aSupprimer) return;
+    const cible = aSupprimer;
+    setASupprimer(null);
+    setErreur("");
+    try {
+      await supprimerCv(cible);
+      await charger();
+    } catch (e) {
+      console.error("Échec de la suppression :", e);
+      setErreur("La suppression a échoué. Réessayez plus tard.");
+    }
+  }
+
+  // Définit une version secondaire comme CV principal.
+  async function rendrePrincipal(cv: Cv) {
+    setErreur("");
+    try {
+      await definirCvPrincipal(cv.id);
+      await charger();
+    } catch (e) {
+      console.error("Échec du changement de CV principal :", e);
+      setErreur("Impossible de définir ce CV comme principal.");
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Mon CV"
+        description="Conservez votre CV à portée de main et gardez-le à jour."
+      />
+
+      {/* Message d'erreur global (validation, envoi, etc.) */}
+      {erreur && (
+        <p className="mb-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
+          {erreur}
+        </p>
+      )}
+
+      {chargement ? (
+        <Card className="items-center py-16 text-center">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            Chargement…
+          </p>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {/* ----- Bloc principal : « Mon CV » -------------------------- */}
+          {cvPrincipal ? (
+            <Card className="p-5">
+              <CarteCv
+                cv={cvPrincipal}
+                principal
+                onTelecharger={() => telecharger(cvPrincipal)}
+                onSupprimer={() => setASupprimer(cvPrincipal)}
+                onRemplacer={() => refRemplacer.current?.click()}
+                envoiEnCours={envoiEnCours}
+              />
+              {/* Champ caché pour « Remplacer » */}
+              <input
+                ref={refRemplacer}
+                type="file"
+                accept={ACCEPT_FICHIER}
+                className="hidden"
+                onChange={(e) => {
+                  const fichier = e.target.files?.[0];
+                  if (fichier) {
+                    envoyer(fichier, {
+                      principal: true,
+                      remplace: cvPrincipal,
+                    });
+                  }
+                  // Réinitialise pour pouvoir re-sélectionner le même fichier.
+                  e.target.value = "";
+                }}
+              />
+            </Card>
+          ) : (
+            // Aucun CV : zone d'envoi (glisser-déposer ou bouton).
+            <ZoneDepot
+              surVol={surVol}
+              setSurVol={setSurVol}
+              envoiEnCours={envoiEnCours}
+              onFichier={(fichier) => envoyer(fichier, { principal: true })}
+            />
+          )}
+
+          {/* ----- Autres versions (discret) ---------------------------- */}
+          {cvPrincipal && (
+            <div>
+              {/* Liste des versions secondaires, s'il y en a */}
+              {autresVersions.length > 0 && (
+                <div className="mb-3 flex flex-col gap-2">
+                  <p className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    Autres versions
+                  </p>
+                  {autresVersions.map((cv) => (
+                    <Card key={cv.id} className="p-4" size="sm">
+                      <CarteCv
+                        cv={cv}
+                        principal={false}
+                        onTelecharger={() => telecharger(cv)}
+                        onSupprimer={() => setASupprimer(cv)}
+                        onRendrePrincipal={() => rendrePrincipal(cv)}
+                        envoiEnCours={envoiEnCours}
+                      />
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* Lien discret « + Ajouter une autre version » */}
+              {!ajoutOuvert ? (
+                <button
+                  type="button"
+                  onClick={() => setAjoutOuvert(true)}
+                  className="inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <Plus className="size-4" />
+                  Ajouter une autre version
+                </button>
+              ) : (
+                <Card className="p-4" size="sm">
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">
+                        Nouvelle version
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Annuler l'ajout"
+                        onClick={() => {
+                          setAjoutOuvert(false);
+                          setLabelAjout("");
+                        }}
+                      >
+                        <X className="size-4 text-muted-foreground" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor="label-version"
+                        className="text-xs text-muted-foreground"
+                      >
+                        Libellé (optionnel) — ex. « PE », « M&A »
+                      </label>
+                      <Input
+                        id="label-version"
+                        value={labelAjout}
+                        onChange={(e) => setLabelAjout(e.target.value)}
+                        placeholder="Libellé"
+                        className="h-8 max-w-xs"
+                      />
+                    </div>
+                    <div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={envoiEnCours}
+                        onClick={() => refAjouter.current?.click()}
+                      >
+                        {envoiEnCours ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <UploadCloud className="size-4" />
+                        )}
+                        Choisir un fichier
+                      </Button>
+                      <input
+                        ref={refAjouter}
+                        type="file"
+                        accept={ACCEPT_FICHIER}
+                        className="hidden"
+                        onChange={(e) => {
+                          const fichier = e.target.files?.[0];
+                          if (fichier) {
+                            envoyer(fichier, {
+                              label: labelAjout,
+                              principal: false,
+                            });
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </div>
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Indication discrète sur les contraintes d'envoi */}
+      {!chargement && (
+        <p className="mt-6 text-xs text-muted-foreground">
+          Formats acceptés : PDF, DOC, DOCX. Taille maximale : 5 Mo.
+        </p>
+      )}
+
+      {/* Confirmation avant suppression d'un CV */}
+      <AlertDialog
+        open={aSupprimer !== null}
+        onOpenChange={(ouvert) => {
+          if (!ouvert) setASupprimer(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce CV ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {aSupprimer
+                ? `Le fichier « ${aSupprimer.fileName} » sera définitivement supprimé. Cette action est irréversible.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmerSuppression}
+              className="bg-danger text-white hover:bg-danger/90"
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+// =========================================================================
+// Sous-composant : une ligne « CV » (principal ou version secondaire)
+// =========================================================================
+function CarteCv({
+  cv,
+  principal,
+  onTelecharger,
+  onSupprimer,
+  onRemplacer,
+  onRendrePrincipal,
+  envoiEnCours,
+}: {
+  cv: Cv;
+  principal: boolean;
+  onTelecharger: () => void;
+  onSupprimer: () => void;
+  onRemplacer?: () => void;
+  onRendrePrincipal?: () => void;
+  envoiEnCours: boolean;
+}) {
+  const taille = tailleLisible(cv.fileSize);
+
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      {/* Icône fichier */}
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <FileText className="size-5" />
+      </div>
+
+      {/* Infos */}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="truncate font-medium text-foreground" title={cv.fileName}>
+            {cv.fileName}
+          </p>
+          {/* Libellé éventuel (versions secondaires) */}
+          {cv.label && (
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+              {cv.label}
+            </span>
+          )}
+          {principal && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <Star className="size-3" />
+              Principal
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Ajouté le {dateLisible(cv.createdAt)}
+          {taille ? ` · ${taille}` : ""}
+        </p>
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onTelecharger}
+        >
+          <Download className="size-4" />
+          Télécharger
+        </Button>
+
+        {/* Remplacer : uniquement sur le CV principal */}
+        {onRemplacer && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onRemplacer}
+            disabled={envoiEnCours}
+          >
+            {envoiEnCours ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="size-4" />
+            )}
+            Remplacer
+          </Button>
+        )}
+
+        {/* Définir comme principal : uniquement sur les versions secondaires */}
+        {onRendrePrincipal && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onRendrePrincipal}
+          >
+            <Star className="size-4" />
+            Définir comme principal
+          </Button>
+        )}
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Supprimer ce CV"
+          onClick={onSupprimer}
+          className="text-muted-foreground hover:text-danger"
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// Sous-composant : zone d'envoi (glisser-déposer ou bouton) — état « aucun CV »
+// =========================================================================
+function ZoneDepot({
+  surVol,
+  setSurVol,
+  envoiEnCours,
+  onFichier,
+}: {
+  surVol: boolean;
+  setSurVol: (v: boolean) => void;
+  envoiEnCours: boolean;
+  onFichier: (fichier: File) => void;
+}) {
+  const refInput = useRef<HTMLInputElement>(null);
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setSurVol(true);
+      }}
+      onDragLeave={() => setSurVol(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setSurVol(false);
+        const fichier = e.dataTransfer.files?.[0];
+        if (fichier) onFichier(fichier);
+      }}
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-14 text-center transition-colors",
+        surVol
+          ? "border-primary bg-primary/5"
+          : "border-border bg-card",
+      )}
+    >
+      <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+        {envoiEnCours ? (
+          <Loader2 className="size-6 animate-spin" />
+        ) : (
+          <UploadCloud className="size-6" />
+        )}
+      </div>
+      <div>
+        <p className="font-medium text-foreground">
+          Glissez votre CV ici
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          ou sélectionnez un fichier depuis votre ordinateur
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="default"
+        size="sm"
+        disabled={envoiEnCours}
+        onClick={() => refInput.current?.click()}
+      >
+        Choisir un fichier
+      </Button>
+      <input
+        ref={refInput}
+        type="file"
+        accept={ACCEPT_FICHIER}
+        className="hidden"
+        onChange={(e) => {
+          const fichier = e.target.files?.[0];
+          if (fichier) onFichier(fichier);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
