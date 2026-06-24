@@ -11,7 +11,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import Link from "next/link";
+import { Download, Plus, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -40,10 +41,15 @@ import {
   type CandidatureSansId,
 } from "@/lib/candidatures/types";
 import { useDossiers } from "@/lib/dossiers/store";
+import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
+import type { Cv } from "@/lib/cvs/types";
 
 // Valeur sentinelle pour l'option « Non classé » (le composant Select de
 // Radix interdit la valeur "" ; on utilise une chaîne réservée).
 const VALEUR_SANS_DOSSIER = "__sans_dossier__";
+
+// Même principe pour l'option « Aucun » du menu « CV utilisé ».
+const VALEUR_SANS_CV = "__sans_cv__";
 
 // Renvoie la date du jour au format "AAAA-MM-JJ" (compatible avec <input type="date">).
 function dateDuJour(): string {
@@ -69,6 +75,7 @@ function valeursParDefaut(): CandidatureSansId {
     contactEmail: "",
     notes: "",
     dossierId: null,
+    cvId: null,
   };
 }
 
@@ -114,6 +121,13 @@ export function CandidatureFormDialog({
   const [dossierSelectionne, setDossierSelectionne] =
     useState<string>(VALEUR_SANS_DOSSIER);
 
+  // État dédié au menu « CV utilisé » : la liste des CV de l'utilisateur,
+  // l'option choisie (chaîne, avec la sentinelle VALEUR_SANS_CV pour « Aucun »)
+  // et un indicateur le temps de générer le lien de téléchargement.
+  const [cvs, setCvs] = useState<Cv[]>([]);
+  const [cvSelectionne, setCvSelectionne] = useState<string>(VALEUR_SANS_CV);
+  const [lienCvEnCours, setLienCvEnCours] = useState(false);
+
   // À l'ouverture, on remplit le formulaire : soit avec la candidature à
   // modifier, soit avec les valeurs par défaut pour un ajout.
   useEffect(() => {
@@ -124,9 +138,14 @@ export function CandidatureFormDialog({
         setValeurs(champs);
         // On synchronise aussi le menu Dossier sur la valeur courante.
         setDossierSelectionne(champs.dossierId ?? VALEUR_SANS_DOSSIER);
+        // Menu « CV utilisé » : on part du CV déjà associé à la candidature.
+        setCvSelectionne(champs.cvId ?? VALEUR_SANS_CV);
       } else {
         setValeurs(valeursParDefaut());
         setDossierSelectionne(VALEUR_SANS_DOSSIER);
+        // En création : « Aucun » par défaut, remplacé par le CV principal
+        // une fois la liste des CV chargée (voir l'effet dédié plus bas).
+        setCvSelectionne(VALEUR_SANS_CV);
       }
       setErreurs({});
       // On remet aussi l'état de la création de dossier à zéro.
@@ -134,6 +153,52 @@ export function CandidatureFormDialog({
       setNouveauDossierNom("");
     }
   }, [open, candidatureInitiale]);
+
+  // Charge la liste des CV de l'utilisateur à chaque ouverture du formulaire.
+  // Pour une NOUVELLE candidature, on présélectionne le CV principal (is_primary)
+  // s'il existe. En modification, on garde le CV déjà associé (réglé ci-dessus).
+  useEffect(() => {
+    if (!open) return;
+    let annule = false;
+    (async () => {
+      try {
+        const liste = await listerCvs();
+        if (annule) return;
+        setCvs(liste);
+        if (!candidatureInitiale) {
+          const principal = liste.find((cv) => cv.isPrimary);
+          setCvSelectionne(principal ? principal.id : VALEUR_SANS_CV);
+        }
+      } catch (e) {
+        console.error("Échec du chargement des CV :", e);
+      }
+    })();
+    // Si le formulaire se referme avant la fin du chargement, on ignore le résultat.
+    return () => {
+      annule = true;
+    };
+  }, [open, candidatureInitiale]);
+
+  // Télécharge le CV actuellement sélectionné, via un lien signé temporaire
+  // (le bucket « cv » est privé). Le fichier garde son nom d'origine.
+  async function telechargerCvSelectionne() {
+    const cv = cvs.find((c) => c.id === cvSelectionne);
+    if (!cv) return;
+    setLienCvEnCours(true);
+    try {
+      const url = await genererLienTelechargement(cv);
+      const lien = document.createElement("a");
+      lien.href = url;
+      lien.rel = "noopener";
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+    } catch (e) {
+      console.error("Échec de la génération du lien :", e);
+    } finally {
+      setLienCvEnCours(false);
+    }
+  }
 
   // Met à jour un champ donné du formulaire.
   function majChamp<K extends keyof CandidatureSansId>(
@@ -181,6 +246,8 @@ export function CandidatureFormDialog({
       ...valeurs,
       dossierId:
         dossierSelectionne === VALEUR_SANS_DOSSIER ? null : dossierSelectionne,
+      // « Aucun » (sentinelle) → null en base ; sinon l'identifiant du CV choisi.
+      cvId: cvSelectionne === VALEUR_SANS_CV ? null : cvSelectionne,
     };
 
     onEnregistrer(donneesAEnregistrer);
@@ -497,6 +564,57 @@ export function CandidatureFormDialog({
                       <Plus className="size-4" />
                       Nouveau
                     </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* CV utilisé (sur toute la largeur) — menu optionnel.
+                  Liste les CV de la page Profil (libellé sinon nom de fichier).
+                  Si aucun CV : message discret + lien vers /profil. Si un CV est
+                  choisi : petit lien « Télécharger » (lien signé temporaire). */}
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <Label>CV utilisé</Label>
+                {cvs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Aucun CV —{" "}
+                    <Link
+                      href="/profil"
+                      className="text-primary hover:underline"
+                    >
+                      ajoutez-en un dans Profil
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={cvSelectionne}
+                      onValueChange={setCvSelectionne}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={VALEUR_SANS_CV}>Aucun</SelectItem>
+                        {cvs.map((cv) => (
+                          <SelectItem key={cv.id} value={cv.id}>
+                            {cv.label || cv.fileName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {/* Lien de téléchargement, seulement si un CV est choisi */}
+                    {cvSelectionne !== VALEUR_SANS_CV && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={telechargerCvSelectionne}
+                        disabled={lienCvEnCours}
+                      >
+                        <Download className="size-4" />
+                        Télécharger
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>

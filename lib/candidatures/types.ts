@@ -110,6 +110,9 @@ export type Candidature = {
   notes: string; // Texte libre
   // Dossier de rangement (null = candidature « non classée »).
   dossierId: string | null;
+  // CV utilisé pour cette candidature (null = aucun CV associé). Référence un
+  // CV de la page Profil ; si ce CV est supprimé, le lien repasse à null.
+  cvId: string | null;
 };
 
 // Données du formulaire = une candidature sans son identifiant (créé à l'ajout).

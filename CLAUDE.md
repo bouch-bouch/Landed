@@ -358,9 +358,35 @@ modification de base. Réalisé :
      états vides/chargement/erreurs gérés. Charte respectée.
 6. **Aucune modification de l'authentification.**
 
-Prochaine étape : **Phase 11** (à définir) — par ex. domaine d'envoi vérifié
-(Resend) + suivi « déjà notifié », export des données, édition du profil
-(nom, préférences).
+**Phase 11 (associer un CV à une candidature) terminée.** Réalisé :
+
+1. **SQL séparé** (exécuté à la main dans Supabase) →
+   `supabase/migration_candidature_cv.sql` : ajoute la colonne **`cv_id`**
+   (uuid, nullable) à `candidatures`, référençant `cvs(id)` en
+   **`ON DELETE SET NULL`** (supprimer un CV depuis Profil ne casse pas la
+   candidature : le lien repasse à null) + index `candidatures_cv_id_idx`.
+2. **Modèle** → `lib/candidatures/types.ts` : nouveau champ **`cvId: string |
+   null`** sur `Candidature` (et donc `CandidatureSansId`).
+3. **Accès base** → `lib/candidatures/db.ts` : mapping `cv_id` ↔ `cvId`
+   (lecture + écriture). Aucune autre logique modifiée ; le drag Kanban
+   conserve `cvId` via son spread habituel.
+4. **Formulaire** → `components/candidatures/candidature-form-dialog.tsx` :
+   nouveau menu optionnel **« CV utilisé »** (création ET édition).
+   - Liste les CV de l'utilisateur (`listerCvs`), affiche le **libellé** s'il
+     existe, sinon le **nom de fichier**.
+   - **Présélection** : en création, le CV **principal** (`is_primary`) s'il
+     existe ; en édition, le CV déjà associé. Option **« Aucun »** possible.
+   - **Aucun CV** → texte discret « Aucun CV — ajoutez-en un dans Profil »
+     avec lien vers `/profil` (pas de blocage).
+   - **Lien « Télécharger »** à côté du menu quand un CV est sélectionné
+     (lien signé temporaire via `genererLienTelechargement`, bucket privé).
+   - `cv_id` enregistré à la création comme à la modification.
+5. **Affichage** : volontairement **pas de nouvelle colonne** dans le tableau
+   des candidatures — l'info vit dans le formulaire / le détail.
+6. **Auth non touchée.**
+
+Prochaine étape : **Phase 12** (à définir) — par ex. domaine d'envoi vérifié
+(Resend) + suivi « déjà notifié », export des données, édition du profil.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =
