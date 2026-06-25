@@ -20,10 +20,25 @@ export const TYPES_CONTRAT = [
 export type TypeContrat = (typeof TYPES_CONTRAT)[number];
 
 // --- Sources de la candidature --------------------------------------------
+// Liste affichée dans le menu « Source » du formulaire (ordre conservé tel quel).
+// La colonne « source » en base est un simple texte (aucune contrainte) : les
+// anciennes valeurs enregistrées avant cette liste (ex. « Site carrière »,
+// « Cooptation ») restent valides et affichables — le formulaire les conserve
+// en option si besoin (cf. candidature-form-dialog.tsx).
 export const SOURCES = [
   "LinkedIn",
-  "Site carrière",
-  "Cooptation",
+  "Welcome to the Jungle",
+  "JobTeaser",
+  "Indeed",
+  "Glassdoor",
+  "Apec",
+  "HelloWork",
+  "eFinancialCareers",
+  "Site carrière de l'entreprise",
+  "Career center / école",
+  "Cooptation / recommandation",
+  "Candidature spontanée",
+  "Salon / forum",
   "Autre",
 ] as const;
 export type Source = (typeof SOURCES)[number];

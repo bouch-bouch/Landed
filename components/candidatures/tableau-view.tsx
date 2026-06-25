@@ -11,7 +11,7 @@
 
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { ExternalLink, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -102,7 +102,7 @@ export function TableauView({
               <TableHead key={colonne}>{colonne}</TableHead>
             ))}
             {/* Colonne d'actions (sans titre visible) */}
-            <TableHead className="w-12 text-right">
+            <TableHead className="w-20 text-right">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
@@ -208,19 +208,41 @@ export function TableauView({
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {/* Bouton supprimer : on stoppe la propagation pour ne pas
-                        ouvrir le formulaire de modification en même temps. */}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Supprimer la candidature ${candidature.entreprise}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSupprimer(candidature);
-                      }}
-                    >
-                      <Trash2 className="size-4 text-muted-foreground" />
-                    </Button>
+                    {/* Actions de la ligne : on stoppe la propagation pour ne
+                        pas ouvrir le formulaire de modification en même temps. */}
+                    <div className="flex items-center justify-end gap-0.5">
+                      {/* « Voir l'offre » : visible seulement si un lien est
+                          renseigné. Ouvre l'offre dans un nouvel onglet. */}
+                      {candidature.lienOffre && (
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Voir l'offre de ${candidature.entreprise}`}
+                          title="Voir l'offre"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <a
+                            href={candidature.lienOffre}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink className="size-4 text-muted-foreground" />
+                          </a>
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Supprimer la candidature ${candidature.entreprise}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSupprimer(candidature);
+                        }}
+                      >
+                        <Trash2 className="size-4 text-muted-foreground" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               );

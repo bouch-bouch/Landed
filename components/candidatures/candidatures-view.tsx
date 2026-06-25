@@ -24,7 +24,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LayoutGrid, List, Plus, Trash2 } from "lucide-react";
+import { LayoutGrid, Link2, List, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +38,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CandidatureFormDialog } from "@/components/candidatures/candidature-form-dialog";
+import { AjoutRapideDialog } from "@/components/candidatures/ajout-rapide-dialog";
 import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
 import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
@@ -82,6 +83,15 @@ export function CandidaturesView() {
   const [formOpen, setFormOpen] = useState(false);
   const [candidatureEnCours, setCandidatureEnCours] =
     useState<Candidature | null>(null);
+
+  // « Ajout rapide depuis un lien » : ouverture de la mini-fenêtre, valeurs de
+  // pré-remplissage transmises au formulaire et message d'info éventuel.
+  const [ajoutRapideOpen, setAjoutRapideOpen] = useState(false);
+  const [valeursPreremplies, setValeursPreremplies] =
+    useState<Partial<CandidatureSansId> | null>(null);
+  const [messagePreremplissage, setMessagePreremplissage] = useState<
+    string | null
+  >(null);
 
   // Candidature dont on demande la suppression (null = pas de demande).
   const [candidatureASupprimer, setCandidatureASupprimer] =
@@ -218,6 +228,21 @@ export function CandidaturesView() {
 
   function ouvrirAjout() {
     setCandidatureEnCours(null);
+    // Ajout « classique » : aucune valeur de pré-remplissage ni message.
+    setValeursPreremplies(null);
+    setMessagePreremplissage(null);
+    setFormOpen(true);
+  }
+
+  // Résultat de l'« Ajout rapide » : on garde les valeurs trouvées et le
+  // message éventuel, puis on ouvre le formulaire habituel en mode AJOUT.
+  function ouvrirFormulairePreRempli(
+    valeurs: Partial<CandidatureSansId>,
+    avertissement: string | null,
+  ) {
+    setCandidatureEnCours(null);
+    setValeursPreremplies(valeurs);
+    setMessagePreremplissage(avertissement);
     setFormOpen(true);
   }
 
@@ -311,6 +336,11 @@ export function CandidaturesView() {
         action={
           <div className="flex items-center gap-3">
             <VueToggle vueActuelle={vueParam} hrefVers={lienVers} />
+            {/* Ajout rapide : coller un lien d'offre pour pré-remplir. */}
+            <Button variant="outline" onClick={() => setAjoutRapideOpen(true)}>
+              <Link2 className="size-4" />
+              Ajout rapide
+            </Button>
             <Button onClick={ouvrirAjout}>
               <Plus className="size-4" />
               Ajouter une candidature
@@ -394,11 +424,20 @@ export function CandidaturesView() {
         />
       )}
 
+      {/* Fenêtre « Ajout rapide depuis un lien » */}
+      <AjoutRapideDialog
+        open={ajoutRapideOpen}
+        onOpenChange={setAjoutRapideOpen}
+        onPreremplir={ouvrirFormulairePreRempli}
+      />
+
       {/* Formulaire d'ajout / de modification */}
       <CandidatureFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
         candidatureInitiale={candidatureEnCours}
+        valeursInitiales={valeursPreremplies}
+        messageInfo={messagePreremplissage}
         onEnregistrer={enregistrer}
       />
 
