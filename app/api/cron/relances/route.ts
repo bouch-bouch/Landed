@@ -32,6 +32,13 @@ export const dynamic = "force-dynamic";
 // Abandonné) — même règle que le filtre « Relances à faire » de l'app.
 const SET_TERMINES = new Set<string>(STATUTS_TERMINES);
 
+// Journaux : uniquement l'étape et le code d'erreur, JAMAIS d'adresse email.
+// On n'écrit donc ni l'objet d'erreur ni son message : ceux de Resend peuvent
+// contenir une adresse.
+function noterErreur(etape: string, code: unknown): void {
+  console.error(`[cron/relances] ${etape} :`, code ?? "code inconnu");
+}
+
 // Forme (minimale) d'une candidature telle qu'on la lit ici en base.
 type LigneRelance = {
   user_id: string;
@@ -181,7 +188,7 @@ export async function GET(request: Request) {
     .lte("date_prochaine_action", aujourdhui);
 
   if (error) {
-    console.error("[cron/relances] Erreur lecture Supabase :", error.message);
+    noterErreur("Lecture des candidatures", error.code);
     return Response.json(
       { erreur: "Lecture des candidatures impossible." },
       { status: 500 },
@@ -229,6 +236,7 @@ export async function GET(request: Request) {
 
       const email = utilisateur?.user?.email;
       if (erreurUser || !email) {
+        noterErreur("Lecture du compte", erreurUser?.code ?? erreurUser?.status);
         erreurs.push(`Email introuvable pour l'utilisateur ${userId}`);
         continue;
       }
@@ -243,21 +251,18 @@ export async function GET(request: Request) {
       });
 
       if (erreurEnvoi) {
-        console.error(
-          `[cron/relances] Échec envoi à ${email} :`,
-          erreurEnvoi,
+        noterErreur(
+          "Envoi du rappel",
+          `${erreurEnvoi.name} (${erreurEnvoi.statusCode ?? "sans réponse"})`,
         );
-        erreurs.push(`Envoi échoué pour ${email}`);
+        erreurs.push(`Envoi échoué pour l'utilisateur ${userId}`);
         continue;
       }
 
       emailsEnvoyes += 1;
     } catch (e) {
       // Erreur inattendue sur cet utilisateur : on loggue et on continue.
-      console.error(
-        `[cron/relances] Erreur inattendue pour l'utilisateur ${userId} :`,
-        e,
-      );
+      noterErreur("Erreur inattendue", e instanceof Error ? e.name : null);
       erreurs.push(`Erreur inattendue pour l'utilisateur ${userId}`);
     }
   }
