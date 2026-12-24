@@ -24,6 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { StatutBadge } from "@/components/candidatures/statut-badge";
+import { NouvelleReponseBadge } from "@/components/candidatures/nouvelle-reponse-badge";
 import { RelanceBadge } from "@/components/candidatures/relance-badge";
 import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import { cn } from "@/lib/utils";
@@ -185,6 +186,7 @@ export function TableauView({
                     </TableCell>
                     <TableCell className="font-medium">
                       {candidature.entreprise}
+                      <NouvelleReponseBadge candidatureId={candidature.id} />
                     </TableCell>
                     <TableCell>{candidature.poste}</TableCell>
                     <TableCell>

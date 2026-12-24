@@ -13,6 +13,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { marquerConsultee } from "@/lib/gmail/nouvelles-reponses";
 import { cn } from "@/lib/utils";
 import type { Echange, ReponseEchanges } from "@/lib/gmail/types";
 
@@ -61,6 +62,12 @@ export function EchangesGmail({ candidatureId }: { candidatureId: string }) {
       });
     return () => controle.abort();
   }, [candidatureId, tentative]);
+
+  // Une fois les échanges affichés (et seulement dans ce cas), la candidature
+  // est notée comme consultée : sa pastille « Nouvelle réponse » disparaît.
+  useEffect(() => {
+    if (reponse?.etat === "ok") void marquerConsultee(candidatureId, reponse.vuLe);
+  }, [candidatureId, reponse]);
 
   function recharger() {
     setReponse(null);

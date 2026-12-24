@@ -45,6 +45,7 @@ import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-
 import { cn } from "@/lib/utils";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
+import { useNouvellesReponses } from "@/lib/gmail/nouvelles-reponses";
 import {
   correspondRecherche,
   dateDuJourISO,
@@ -73,6 +74,7 @@ export function CandidaturesView() {
     supprimerPlusieurs,
   } = useCandidatures();
   const { dossiers } = useDossiers();
+  const { expire: gmailExpire } = useNouvellesReponses();
 
   // Lecture des paramètres d'URL.
   const searchParams = useSearchParams();
@@ -345,6 +347,16 @@ export function CandidaturesView() {
           </div>
         }
       />
+
+      {/* Accès Gmail expiré : les nouvelles réponses ne sont plus signalées. */}
+      {gmailExpire && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          L&apos;accès à Gmail a expiré.{" "}
+          <Link href="/profil" className="text-primary hover:underline">
+            Reconnecter Gmail
+          </Link>
+        </p>
+      )}
 
       {/* Échec d'une action (suppression, glisser-déposer) */}
       {erreurAction && (

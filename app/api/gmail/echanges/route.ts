@@ -21,6 +21,10 @@ import {
 } from "@/lib/gmail/google";
 import { json, noterErreur, utilisateurConnecte } from "@/lib/gmail/reponses";
 
+// Un email arrivé juste avant la lecture peut ne pas être encore listé par
+// Gmail : cette marge évite de le considérer comme vu.
+const MARGE_MS = 60_000;
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function GET(request: NextRequest) {
@@ -60,13 +64,18 @@ export async function GET(request: NextRequest) {
     if (connexion.expiree || !jeton) return json({ etat: "expire" });
 
     try {
+      const debut = Date.now();
       const jetonAcces = await obtenirJetonAcces(jeton);
       const echanges = await listerEchanges(
         jetonAcces,
         adresses,
         connexion.emailGmail,
       );
-      return json({ etat: "ok", echanges });
+      const vuLe = Math.max(
+        debut - MARGE_MS,
+        ...echanges.filter((e) => e.sens === "recu").map((e) => e.date),
+      );
+      return json({ etat: "ok", echanges, vuLe });
     } catch (e) {
       if (!(e instanceof AccesExpire)) throw e;
       await marquerExpiree(userId, connexion);

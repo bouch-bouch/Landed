@@ -82,24 +82,34 @@ export default function ConfidentialitePage() {
         <Liste>
           <li>
             <strong>Pourquoi</strong> : afficher, dans chaque candidature, vos 10
-            derniers emails échangés avec ses contacts.
+            derniers emails échangés avec ses contacts, et signaler celles dont un
+            contact vous a écrit depuis votre dernière consultation.
           </li>
           <li>
             <strong>Ce qui est lu</strong> : votre adresse Gmail et, pour les
             emails échangés avec ces contacts, l&apos;expéditeur, les
             destinataires, l&apos;objet, la date, les libellés (pour distinguer
             reçu et envoyé) et le court extrait fourni par Gmail. Landed ne
-            demande ni le texte complet ni les pièces jointes.
+            demande ni le texte complet ni les pièces jointes. Pour signaler les
+            nouvelles réponses, seuls l&apos;expéditeur et la date des emails sont
+            lus.
           </li>
           <li>
             <strong>Quand</strong> : lorsque vous ouvrez une candidature ou
-            actualisez ses échanges. Les adresses de ses contacts sont alors
-            transmises à Gmail pour faire la recherche.
+            actualisez ses échanges. Et, pour signaler les nouvelles réponses, à
+            l&apos;ouverture de Landed ou quand vous y revenez, au plus une fois
+            toutes les 5 minutes par navigateur (une vérification interrompue est
+            relancée). Les adresses des contacts concernés sont alors transmises
+            à Gmail pour faire la recherche.
           </li>
           <li>
             <strong>Ce qui est enregistré</strong> : votre adresse Gmail et le
             jeton d&apos;accès fourni par Google, chiffré, avec l&apos;état et les
-            dates de la connexion. Vos emails ne sont jamais enregistrés.
+            dates de la connexion, ainsi que la date de votre dernière
+            consultation des échanges de chaque candidature. Votre navigateur
+            garde aussi, jusqu&apos;à votre déconnexion de Landed, l&apos;heure
+            de la dernière vérification et la liste des candidatures à signaler.
+            Vos emails ne sont jamais enregistrés.
           </li>
         </Liste>
         <p>

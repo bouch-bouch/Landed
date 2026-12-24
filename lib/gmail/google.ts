@@ -21,6 +21,12 @@ const DELAI_MAX_MS = 10_000;
 const NB_ECHANGES = 10;
 const NB_CONTACTS_MAX = 20;
 
+// Recherche des nouvelles réponses : adresses par recherche, emails lus à la
+// fois, et nombre maximal de tours (garde-fou).
+const NB_ADRESSES_PAR_RECHERCHE = 50;
+const NB_EMAILS_PAR_TOUR = 10;
+const NB_TOURS_MAX = 10;
+
 // Adresses de Landed déclarées chez Google (retour après autorisation).
 const ORIGINES = ["http://localhost:3000", "https://landed-puce.vercel.app"];
 
@@ -279,4 +285,86 @@ export async function listerEchanges(
     }))
     .sort((a, b) => b.date - a.date)
     .slice(0, NB_ECHANGES);
+}
+
+// Adresse réelle de l'expéditeur : « "Nom" <adresse> » ou « adresse ». Le nom
+// affiché est ignoré, car on peut y écrire n'importe quoi.
+function adresseExpediteur(enTete: string): string {
+  return (/<([^<>]+)>\s*$/.exec(enTete)?.[1] ?? enTete).trim().toLowerCase();
+}
+
+// Date du dernier email REÇU de chaque adresse, si elle a écrit depuis la date
+// indiquée. Seuls l'expéditeur et la date sont demandés à Gmail.
+//
+// Une même recherche couvre jusqu'à 50 adresses. Gmail renvoie les emails du
+// plus récent au plus ancien : dès qu'une adresse apparaît, on connaît son
+// dernier email et on la retire de la recherche suivante. Un contact très
+// bavard ne masque donc pas les autres.
+export async function dernieresReceptions(
+  jetonAcces: string,
+  depuis: Map<string, number>,
+): Promise<Map<string, number>> {
+  const dernieres = new Map<string, number>();
+  const parametres = new URLSearchParams({
+    format: "metadata",
+    metadataHeaders: "From",
+    fields: "internalDate,payload/headers",
+  });
+  const adresses = [...depuis.keys()];
+
+  for (let i = 0; i < adresses.length; i += NB_ADRESSES_PAR_RECHERCHE) {
+    const restantes = new Set(
+      adresses.slice(i, i + NB_ADRESSES_PAR_RECHERCHE),
+    );
+    let page: string | undefined;
+
+    for (let tour = 0; tour < NB_TOURS_MAX && restantes.size > 0; tour++) {
+      const criteres = [...restantes].map((a) => `from:"${a}"`).join(" ");
+      const plusAncienne = Math.min(
+        ...[...restantes].map((a) => depuis.get(a) ?? 0),
+      );
+      // Spam et corbeille sont exclus par défaut.
+      const recherche = new URLSearchParams({
+        q: `{${criteres}} after:${Math.floor(plusAncienne / 1000)} -in:sent -in:drafts`,
+        maxResults: String(NB_EMAILS_PAR_TOUR),
+        ...(page ? { pageToken: page } : {}),
+      });
+      const liste = await lireGmail(
+        "Gmail (nouvelles, liste)",
+        jetonAcces,
+        `/messages?${recherche}`,
+      );
+      const messages: (Message | null)[] = await Promise.all(
+        ((liste?.messages ?? []) as { id: string }[]).map(({ id }) =>
+          lireGmail(
+            "Gmail (nouvelles, email)",
+            jetonAcces,
+            `/messages/${encodeURIComponent(id)}?${parametres}`,
+          ),
+        ),
+      );
+
+      const trouvees = new Set<string>();
+      for (const message of messages) {
+        const de = adresseExpediteur(
+          message?.payload?.headers?.find(
+            (h) => h.name.toLowerCase() === "from",
+          )?.value ?? "",
+        );
+        if (!message || !restantes.has(de)) continue;
+        trouvees.add(de);
+        dernieres.set(
+          de,
+          Math.max(Number(message.internalDate), dernieres.get(de) ?? 0),
+        );
+      }
+      trouvees.forEach((a) => restantes.delete(a));
+
+      if (!liste?.nextPageToken) break;
+      // Aucune adresse reconnue : on passe à la page suivante. Sinon, on
+      // relance une recherche plus étroite depuis le début.
+      page = trouvees.size === 0 ? liste.nextPageToken : undefined;
+    }
+  }
+  return dernieres;
 }

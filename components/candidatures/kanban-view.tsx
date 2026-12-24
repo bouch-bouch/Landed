@@ -24,6 +24,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { NouvelleReponseBadge } from "@/components/candidatures/nouvelle-reponse-badge";
 import { RelanceBadge } from "@/components/candidatures/relance-badge";
 import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import { cn } from "@/lib/utils";
@@ -316,6 +317,7 @@ function Carte({
         {candidature.entreprise}
       </p>
       <p className="text-xs text-muted-foreground">{candidature.poste}</p>
+      <NouvelleReponseBadge candidatureId={candidature.id} />
 
       {/* Prochaine action (texte libre), si renseignée */}
       {candidature.prochaineAction && (

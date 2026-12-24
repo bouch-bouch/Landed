@@ -9,6 +9,7 @@
 
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
+import { VerificationReponses } from "@/components/layout/verification-reponses";
 import { CandidaturesProvider } from "@/lib/candidatures/store";
 import { DossiersProvider } from "@/lib/dossiers/store";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -30,6 +31,7 @@ export default async function AppLayout({
 
   return (
     <DossiersProvider>
+      <VerificationReponses userId={user.id} />
       <CandidaturesProvider>
         <AppShell email={user.email ?? ""}>{children}</AppShell>
       </CandidaturesProvider>

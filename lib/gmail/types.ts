@@ -16,8 +16,14 @@ export type Echange = {
 
 // Réponse de /api/gmail/echanges.
 export type ReponseEchanges =
-  | { etat: "ok"; echanges: Echange[] }
+  // « vuLe » : date de consultation à enregistrer une fois la liste affichée.
+  | { etat: "ok"; echanges: Echange[]; vuLe: number }
   | { etat: "non_connecte" | "expire" | "aucun_email" | "erreur" };
+
+// Réponse de /api/gmail/nouvelles : candidatures à signaler.
+export type ReponseNouvelles =
+  | { etat: "ok"; ids: string[] }
+  | { etat: "non_connecte" | "expire" | "erreur" };
 
 // Réponse de /api/gmail/statut.
 export type StatutGmail = {

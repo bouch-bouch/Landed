@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Loader2, Mail, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { reverifierReponses } from "@/lib/gmail/nouvelles-reponses";
 import type { RetourGmail, StatutGmail } from "@/lib/gmail/types";
 
 type Message = { ton: "succes" | "erreur"; texte: string };
@@ -55,6 +56,7 @@ export function Connexions({ retour }: { retour: string | null }) {
   // l'on recharge la page.
   useEffect(() => {
     if (retour) window.history.replaceState(null, "", "/profil");
+    if (retour === "ok") reverifierReponses();
   }, [retour]);
 
   useEffect(() => {
@@ -81,6 +83,7 @@ export function Connexions({ retour }: { retour: string | null }) {
       if (!reponse.ok) throw new Error();
       const { etat } = await reponse.json();
       setStatut({ connecte: false, email: null, expiree: false });
+      reverifierReponses();
       setMessage(
         etat === "a_revoquer"
           ? {
@@ -110,7 +113,8 @@ export function Connexions({ retour }: { retour: string | null }) {
         Connexions
       </h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Retrouvez dans chaque candidature les emails échangés avec vos contacts.{" "}
+        Retrouvez dans chaque candidature les emails échangés avec vos contacts,
+        et repérez les nouvelles réponses dès l&apos;ouverture de Landed.{" "}
         <Link
           href="/confidentialite"
           className="underline underline-offset-4 hover:text-foreground"

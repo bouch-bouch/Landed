@@ -506,6 +506,34 @@ partagée), `SUPABASE_SERVICE_ROLE_KEY`. Adresses déclarées chez Google :
 > 7 jours (« Reconnecter Gmail »). Pour ouvrir à d'autres utilisateurs, Google
 > exige une validation (permission « restreinte »).
 
+**Pastille « Nouvelle réponse ».** Signale les candidatures dont un contact a
+écrit depuis la dernière consultation de leurs échanges. Réalisé :
+
+1. **SQL séparé** (exécuté à la main) → `supabase/migration_echanges_vus.sql` :
+   colonne `echanges_vus_le` sur `candidatures` (date du jour par défaut).
+   Volontairement ABSENTE de `lib/candidatures/` : le formulaire et le
+   glisser-déposer ne doivent jamais l'écraser.
+2. **Vérification** → `app/api/gmail/nouvelles/route.ts` : une recherche Gmail
+   par groupe de 50 adresses (`dernieresReceptions`, `lib/gmail/google.ts`),
+   jamais une par candidature. Ne lit que l'expéditeur et la date, ne modifie
+   rien, ne renvoie que des identifiants de candidatures.
+3. **Déclenchement** → `components/layout/verification-reponses.tsx` : à
+   l'ouverture et au retour sur l'onglet, au plus une fois toutes les 5 minutes
+   par navigateur (sauf connexion ou déconnexion de Gmail). Une vérification
+   INTERROMPUE (page rechargée avant la réponse) ne compte pas : `enAttente`
+   reste vrai et la page suivante la relance. Sans cela, son résultat est perdu
+   et la pastille reste absente pendant 5 minutes.
+4. **Résultat** → `lib/gmail/nouvelles-reponses.ts` : gardé dans localStorage
+   (heure et identifiants de candidatures seulement), effacé à la déconnexion.
+5. **Consultation** : la date n'est enregistrée qu'une fois les échanges
+   affichés (`marquerConsultee`). En cas d'échec, la pastille reste.
+6. **Affichage** → `components/candidatures/nouvelle-reponse-badge.tsx` (Tableau
+   et Kanban). Accès expiré : ligne « Reconnecter Gmail » sur la page
+   Candidatures. Erreur passagère : rien, nouvel essai plus tard.
+
+**Règle : aucune donnée issue de Gmail ne modifie automatiquement une
+candidature (statut compris), hormis `echanges_vus_le`.**
+
 **Page publique « Confidentialité » (`/confidentialite`).** Exigée par Google
 pour publier la connexion Gmail. Réalisé :
 
