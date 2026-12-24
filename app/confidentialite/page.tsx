@@ -1,0 +1,234 @@
+// =========================================================================
+// Page « Confidentialité » (URL « /confidentialite »)
+// -------------------------------------------------------------------------
+// Page PUBLIQUE, lisible sans être connecté (exigée par Google pour la
+// connexion Gmail). Elle décrit ce que fait RÉELLEMENT le code : toute
+// évolution qui touche aux données (nouveau service, nouvelle information lue
+// ou enregistrée…) doit être reportée ici, avec la date de mise à jour.
+// =========================================================================
+
+import type { Metadata } from "next";
+import Link from "next/link";
+
+const DATE_MISE_A_JOUR = "24 décembre 2026";
+const EMAIL_CONTACT = "alexbct24@gmail.com";
+
+export const metadata: Metadata = {
+  title: "Confidentialité — Landed",
+  description: "Les données que Landed enregistre, pourquoi, et vos choix.",
+};
+
+export default function ConfidentialitePage() {
+  return (
+    <main className="mx-auto max-w-2xl px-6 py-12 sm:py-16">
+      <Link
+        href="/"
+        className="font-heading text-xl font-semibold tracking-tight text-foreground"
+      >
+        Landed
+      </Link>
+
+      <h1 className="mt-10 font-heading text-3xl font-semibold tracking-tight text-foreground">
+        Confidentialité
+      </h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Mise à jour le {DATE_MISE_A_JOUR}
+      </p>
+      <p className="mt-6 leading-relaxed text-foreground">
+        Landed est une application personnelle de suivi de candidatures, éditée
+        par Alexandre Bouchet. Cette page explique quelles données elle utilise,
+        pourquoi, et comment les supprimer.
+      </p>
+
+      <Rubrique titre="Les données enregistrées">
+        <Liste>
+          <li>
+            <strong>Votre compte</strong> : votre adresse email et votre mot de
+            passe, géré par Supabase. Landed ne conserve pas votre mot de passe
+            en clair.
+          </li>
+          <li>
+            <strong>Vos candidatures et vos dossiers</strong> : ce que vous
+            saisissez, par exemple l&apos;entreprise, le poste, le statut, les
+            dates, la rémunération, le lien de l&apos;offre et vos notes.
+          </li>
+          <li>
+            <strong>Vos contacts</strong> : le nom et l&apos;adresse email des
+            personnes que vous ajoutez à une candidature.
+          </li>
+          <li>
+            <strong>Vos CV</strong> : les fichiers que vous envoyez, avec leur
+            nom, leur taille et leur format.
+          </li>
+          <li>
+            <strong>Votre connexion Gmail</strong>, si vous l&apos;activez : voir
+            ci-dessous.
+          </li>
+        </Liste>
+        <p>
+          Ces données servent uniquement à faire fonctionner Landed. Chaque
+          utilisateur n&apos;accède qu&apos;aux siennes. Landed n&apos;utilise ni
+          publicité ni outil de mesure d&apos;audience : ses cookies servent
+          seulement à vous garder connecté et à sécuriser la connexion à Gmail.
+        </p>
+      </Rubrique>
+
+      <Rubrique titre="Gmail">
+        <p>
+          Connecter Gmail est facultatif. L&apos;accès est en{" "}
+          <strong>lecture seule</strong> : Landed ne peut ni envoyer, ni
+          modifier, ni supprimer vos emails.
+        </p>
+        <Liste>
+          <li>
+            <strong>Pourquoi</strong> : afficher, dans chaque candidature, vos 10
+            derniers emails échangés avec ses contacts.
+          </li>
+          <li>
+            <strong>Ce qui est lu</strong> : votre adresse Gmail et, pour les
+            emails échangés avec ces contacts, l&apos;expéditeur, les
+            destinataires, l&apos;objet, la date, les libellés (pour distinguer
+            reçu et envoyé) et le court extrait fourni par Gmail. Landed ne
+            demande ni le texte complet ni les pièces jointes.
+          </li>
+          <li>
+            <strong>Quand</strong> : lorsque vous ouvrez une candidature ou
+            actualisez ses échanges. Les adresses de ses contacts sont alors
+            transmises à Gmail pour faire la recherche.
+          </li>
+          <li>
+            <strong>Ce qui est enregistré</strong> : votre adresse Gmail et le
+            jeton d&apos;accès fourni par Google, chiffré, avec l&apos;état et les
+            dates de la connexion. Vos emails ne sont jamais enregistrés.
+          </li>
+        </Liste>
+        <p>
+          Les données issues de Gmail ne sont jamais vendues, ni utilisées pour
+          de la publicité, ni pour entraîner des modèles d&apos;intelligence
+          artificielle. Personne ne les lit, sauf avec votre accord explicite,
+          pour des raisons de sécurité ou si la loi l&apos;exige.
+        </p>
+        <p>
+          L&apos;utilisation par Landed des informations reçues des API Google
+          respecte le{" "}
+          <LienExterne href="https://developers.google.com/terms/api-services-user-data-policy">
+            règlement sur les données utilisateur des services API Google
+          </LienExterne>
+          , y compris les exigences d&apos;utilisation limitée (« Limited Use »).
+        </p>
+      </Rubrique>
+
+      <Rubrique titre="Les services utilisés">
+        <p>Landed s&apos;appuie sur quatre services, et aucun autre :</p>
+        <Liste>
+          <li>
+            <strong>Supabase</strong> : gère les comptes et stocke les données
+            et les CV, sur des serveurs situés à Francfort, en Allemagne.
+          </li>
+          <li>
+            <strong>Vercel</strong> : héberge l&apos;application, sur des
+            serveurs situés aux États-Unis. Les échanges Gmail y transitent pour
+            s&apos;afficher, sans y être enregistrés.
+          </li>
+          <li>
+            <strong>Resend</strong> : envoie les rappels de relance. Il reçoit
+            votre adresse email ainsi que l&apos;entreprise, le poste, la date et
+            l&apos;action des relances à faire. Il ne reçoit aucune donnée issue
+            de Gmail.
+          </li>
+          <li>
+            <strong>Google</strong> : donne accès à Gmail, uniquement si vous le
+            connectez.
+          </li>
+        </Liste>
+      </Rubrique>
+
+      <Rubrique titre="Déconnecter Gmail">
+        <p>
+          Dans Landed, ouvrez <strong>Profil → Connexions</strong> et cliquez sur
+          « Déconnecter ». L&apos;accès est révoqué chez Google, puis votre
+          adresse Gmail et le jeton sont supprimés de Landed. Vous pouvez aussi
+          retirer l&apos;accès depuis{" "}
+          <LienExterne href="https://myaccount.google.com/permissions">
+            votre compte Google
+          </LienExterne>
+          .
+        </p>
+      </Rubrique>
+
+      <Rubrique titre="Supprimer vos données">
+        <p>
+          Vos données sont conservées tant que vous ne les supprimez pas. Vous
+          pouvez supprimer vous-même vos candidatures, vos dossiers et vos CV
+          dans l&apos;application. Pour supprimer votre compte et toutes vos
+          données, ou pour en demander une copie ou une correction, écrivez à{" "}
+          <LienEmail /> depuis l&apos;adresse de votre compte. Vous recevrez une
+          réponse sous un mois au maximum.
+        </p>
+      </Rubrique>
+
+      <Rubrique titre="Contact">
+        <p>
+          Pour toute question : <LienEmail />. Si cette page change, la date en
+          haut est mise à jour. Si l&apos;utilisation de vos données Gmail
+          change, votre accord vous sera d&apos;abord demandé.
+        </p>
+      </Rubrique>
+    </main>
+  );
+}
+
+// --- Petits éléments de mise en page ---------------------------------------
+
+function Rubrique({
+  titre,
+  children,
+}: {
+  titre: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-10 space-y-4 leading-relaxed text-foreground">
+      <h2 className="font-heading text-xl font-semibold tracking-tight">
+        {titre}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Liste({ children }: { children: React.ReactNode }) {
+  return (
+    <ul className="list-disc space-y-2 pl-5 marker:text-primary">{children}</ul>
+  );
+}
+
+function LienExterne({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline underline-offset-4"
+    >
+      {children}
+    </a>
+  );
+}
+
+function LienEmail() {
+  return (
+    <a
+      href={`mailto:${EMAIL_CONTACT}`}
+      className="text-primary underline underline-offset-4"
+    >
+      {EMAIL_CONTACT}
+    </a>
+  );
+}

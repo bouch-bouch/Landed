@@ -506,6 +506,29 @@ partagée), `SUPABASE_SERVICE_ROLE_KEY`. Adresses déclarées chez Google :
 > 7 jours (« Reconnecter Gmail »). Pour ouvrir à d'autres utilisateurs, Google
 > exige une validation (permission « restreinte »).
 
+**Page publique « Confidentialité » (`/confidentialite`).** Exigée par Google
+pour publier la connexion Gmail. Réalisé :
+
+1. **Page** → `app/confidentialite/page.tsx` : données enregistrées, usage de
+   Gmail, services utilisés, suppression, contact. Date de mise à jour en haut
+   du fichier (`DATE_MISE_A_JOUR`).
+2. **Seule page lisible par tous, connecté ou non** : exception sur l'adresse
+   EXACTE dans `lib/supabase/middleware.ts` (`PAGE_CONFIDENTIALITE`). Tout le
+   reste demeure protégé.
+3. **Liens** : sous la connexion et l'inscription (`app/(auth)/layout.tsx`) et
+   dans la section « Connexions » du Profil.
+4. **Rappels de relance** : les journaux ne contiennent plus que l'étape et le
+   code d'erreur, jamais d'adresse email (`noterErreur` dans
+   `app/api/cron/relances/route.ts`).
+
+**Règle : toute évolution de l'usage de Gmail ou des services tiers impose de
+mettre à jour `/confidentialite` (texte et date) AVANT la mise en ligne.**
+
+**À faire : bouton « Supprimer mon compte »** : candidatures, dossiers, fichiers
+CV, accès Gmail révoqué chez Google, puis compte. Supprimer le compte dans
+Supabase ne suffit pas : cela n'efface pas les fichiers CV et ne révoque pas
+l'accès Gmail. En attendant, les demandes reçues par email se traitent à la main.
+
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
 

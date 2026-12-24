@@ -14,6 +14,10 @@ import { NextResponse, type NextRequest } from "next/server";
 // Pages accessibles SANS être connecté.
 const CHEMINS_PUBLICS = ["/login", "/signup"];
 
+// Page d'information lisible par TOUS, connecté ou non. Elle n'est pas dans la
+// liste ci-dessus, car un utilisateur connecté y serait renvoyé vers l'accueil.
+const PAGE_CONFIDENTIALITE = "/confidentialite";
+
 export async function gererSession(request: NextRequest) {
   // Routes « techniques » appelées par des machines (tâches planifiées Vercel),
   // pas par un utilisateur connecté : on les laisse passer sans vérifier de
@@ -21,6 +25,11 @@ export async function gererSession(request: NextRequest) {
   // /api/cron/relances exige l'en-tête « Authorization: Bearer <CRON_SECRET> »
   // en production).
   if (request.nextUrl.pathname.startsWith("/api/cron")) {
+    return NextResponse.next({ request });
+  }
+
+  // Adresse EXACTE uniquement : « /confidentialite-autre » reste protégée.
+  if (request.nextUrl.pathname === PAGE_CONFIDENTIALITE) {
     return NextResponse.next({ request });
   }
 

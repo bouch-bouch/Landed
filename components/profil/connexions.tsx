@@ -8,6 +8,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Loader2, Mail, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -109,7 +110,13 @@ export function Connexions({ retour }: { retour: string | null }) {
         Connexions
       </h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Retrouvez dans chaque candidature les emails échangés avec vos contacts.
+        Retrouvez dans chaque candidature les emails échangés avec vos contacts.{" "}
+        <Link
+          href="/confidentialite"
+          className="underline underline-offset-4 hover:text-foreground"
+        >
+          Confidentialité
+        </Link>
       </p>
 
       {message && (

@@ -5,6 +5,8 @@
 // le nom « Landed » au-dessus.
 // =========================================================================
 
+import Link from "next/link";
+
 export default function AuthLayout({
   children,
 }: {
@@ -18,6 +20,11 @@ export default function AuthLayout({
           Landed
         </h1>
         {children}
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          <Link href="/confidentialite" className="hover:underline">
+            Confidentialité
+          </Link>
+        </p>
       </div>
     </div>
   );
