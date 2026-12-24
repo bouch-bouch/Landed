@@ -414,6 +414,24 @@ ajouté. Cliquer dessus ouvre la candidature.
 2. **Kanban** → `components/candidatures/kanban-view.tsx` : même principe sur la
    carte, sous la prochaine action.
 
+**Plusieurs contacts par candidature.** Réalisé :
+
+1. **SQL séparé** (exécuté à la main dans Supabase) →
+   `supabase/migration_autres_contacts.sql` : colonne **`autres_contacts`**
+   (jsonb, liste vide par défaut) sur `candidatures`, au format
+   `[{ "nom": "…", "email": "…" }]`.
+2. **Contact principal inchangé** : il reste dans `contact_nom` /
+   `contact_email`. Seuls les contacts SUPPLÉMENTAIRES vont dans la liste
+   (type `Contact`, champ `autresContacts` de `lib/candidatures/types.ts`).
+3. **Formulaire** → `components/candidatures/candidature-form-dialog.tsx` :
+   bouton « + » (infobulle « Ajouter un contact ») à droite de l'email ; chaque
+   ligne ajoutée a une croix pour la retirer. Tout est facultatif et une ligne
+   entièrement vide n'est pas enregistrée.
+4. **Emails vérifiés par Landed** (`emailValide`), contact principal compris :
+   message en français sous la ligne concernée. Les champs sont en
+   `inputMode="email"` et non `type="email"`, sinon le navigateur afficherait
+   son propre message avant le nôtre.
+
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
 

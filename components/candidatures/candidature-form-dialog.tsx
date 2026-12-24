@@ -10,7 +10,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, Plus, X } from "lucide-react";
 import {
@@ -39,6 +39,7 @@ import {
   TYPES_CONTRAT,
   type Candidature,
   type CandidatureSansId,
+  type Contact,
 } from "@/lib/candidatures/types";
 import { useDossiers } from "@/lib/dossiers/store";
 import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
@@ -50,6 +51,17 @@ const VALEUR_SANS_DOSSIER = "__sans_dossier__";
 
 // Même principe pour l'option « Aucun » du menu « CV utilisé ».
 const VALEUR_SANS_CV = "__sans_cv__";
+
+// Message affiché sous un email de contact invalide.
+const MESSAGE_EMAIL_INVALIDE = "Email invalide (ex. : nom@entreprise.com)";
+
+// Un email vide est accepté (champ facultatif) ; sinon il doit ressembler à
+// « quelquechose@domaine.fr », sans espace ni ponctuation de liste.
+function emailValide(email: string): boolean {
+  return (
+    email === "" || /^[^\s@<>,;:]+@[^\s@<>,;:]+\.[^\s@<>,;:]+$/.test(email)
+  );
+}
 
 // Renvoie la date du jour au format "AAAA-MM-JJ" (compatible avec <input type="date">).
 function dateDuJour(): string {
@@ -73,6 +85,7 @@ function valeursParDefaut(): CandidatureSansId {
     lienOffre: "",
     contactNom: "",
     contactEmail: "",
+    autresContacts: [],
     notes: "",
     dossierId: null,
     cvId: null,
@@ -102,10 +115,14 @@ export function CandidatureFormDialog({
 
   // État du formulaire (toutes les valeurs des champs).
   const [valeurs, setValeurs] = useState<CandidatureSansId>(valeursParDefaut());
-  // Messages d'erreur pour les champs obligatoires.
-  const [erreurs, setErreurs] = useState<{ entreprise?: string; poste?: string }>(
-    {},
-  );
+  // Messages d'erreur (champs obligatoires et emails de contact). Pour les
+  // contacts supplémentaires, l'erreur est rangée par numéro de ligne.
+  const [erreurs, setErreurs] = useState<{
+    entreprise?: string;
+    poste?: string;
+    contactEmail?: string;
+    autresContacts?: Record<number, string>;
+  }>({});
 
   // Création de dossier à la volée :
   //   - « creationDossierOuverte » bascule l'affichage du mini-champ ;
@@ -209,6 +226,33 @@ export function CandidatureFormDialog({
     setValeurs((v) => ({ ...v, [champ]: valeur }));
   }
 
+  // Contacts supplémentaires : ajouter, modifier ou retirer une ligne.
+  function ajouterContact() {
+    majChamp("autresContacts", [
+      ...valeurs.autresContacts,
+      { nom: "", email: "" },
+    ]);
+  }
+
+  function majContact(index: number, modification: Partial<Contact>) {
+    majChamp(
+      "autresContacts",
+      valeurs.autresContacts.map((contact, i) =>
+        i === index ? { ...contact, ...modification } : contact,
+      ),
+    );
+  }
+
+  function retirerContact(index: number) {
+    majChamp(
+      "autresContacts",
+      valeurs.autresContacts.filter((_, i) => i !== index),
+    );
+    // Les lignes suivantes changent de numéro : on efface leurs erreurs, elles
+    // seront recalculées à l'enregistrement.
+    setErreurs((e) => ({ ...e, autresContacts: undefined }));
+  }
+
   // Crée un nouveau dossier à la volée, puis le sélectionne dans le formulaire.
   async function creerDossierEtSelectionner() {
     const nom = nouveauDossierNom.trim();
@@ -235,8 +279,30 @@ export function CandidatureFormDialog({
     if (!valeurs.poste.trim())
       nouvellesErreurs.poste = "Le poste est obligatoire.";
 
+    // Vérifie les emails de contact (facultatifs, mais valides si renseignés).
+    const contactEmail = valeurs.contactEmail.trim();
+    if (!emailValide(contactEmail))
+      nouvellesErreurs.contactEmail = MESSAGE_EMAIL_INVALIDE;
+    const lignesInvalides = valeurs.autresContacts.flatMap((contact, i) =>
+      emailValide(contact.email.trim()) ? [] : [i],
+    );
+    if (lignesInvalides.length > 0)
+      nouvellesErreurs.autresContacts = Object.fromEntries(
+        lignesInvalides.map((i) => [i, MESSAGE_EMAIL_INVALIDE]),
+      );
+
     if (Object.keys(nouvellesErreurs).length > 0) {
       setErreurs(nouvellesErreurs);
+      // On place le curseur sur le premier champ en erreur : le formulaire
+      // défile, le message pourrait sinon être hors de l'écran.
+      const premierChamp = nouvellesErreurs.entreprise
+        ? "entreprise"
+        : nouvellesErreurs.poste
+          ? "poste"
+          : nouvellesErreurs.contactEmail
+            ? "contactEmail"
+            : `contactEmail-${lignesInvalides[0]}`;
+      document.getElementById(premierChamp)?.focus();
       return;
     }
 
@@ -245,6 +311,11 @@ export function CandidatureFormDialog({
     //   - sinon → l'identifiant du dossier choisi.
     const donneesAEnregistrer: CandidatureSansId = {
       ...valeurs,
+      contactEmail,
+      // Contacts supplémentaires : sans espaces superflus ni lignes vides.
+      autresContacts: valeurs.autresContacts
+        .map(({ nom, email }) => ({ nom: nom.trim(), email: email.trim() }))
+        .filter(({ nom, email }) => nom || email),
       dossierId:
         dossierSelectionne === VALEUR_SANS_DOSSIER ? null : dossierSelectionne,
       // « Aucun » (sentinelle) → null en base ; sinon l'identifiant du CV choisi.
@@ -488,17 +559,84 @@ export function CandidatureFormDialog({
                 />
               </div>
 
-              {/* Contact : email (optionnel) */}
+              {/* Contact : email (optionnel), avec le bouton « + » qui ajoute
+                  une ligne de contact supplémentaire.
+                  Champ « text » et non « email » : le navigateur afficherait
+                  sinon son propre message, dans sa langue, avant le nôtre. */}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="contactEmail">Contact — email</Label>
-                <Input
-                  id="contactEmail"
-                  type="email"
-                  value={valeurs.contactEmail}
-                  onChange={(e) => majChamp("contactEmail", e.target.value)}
-                  placeholder="prenom.nom@entreprise.com"
-                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="contactEmail"
+                    inputMode="email"
+                    value={valeurs.contactEmail}
+                    onChange={(e) => majChamp("contactEmail", e.target.value)}
+                    aria-invalid={!!erreurs.contactEmail}
+                    placeholder="prenom.nom@entreprise.com"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="Ajouter un contact"
+                    aria-label="Ajouter un contact"
+                    onClick={ajouterContact}
+                  >
+                    <Plus className="size-4 text-muted-foreground" />
+                  </Button>
+                </div>
+                {erreurs.contactEmail && (
+                  <p className="text-xs text-danger">{erreurs.contactEmail}</p>
+                )}
               </div>
+
+              {/* Contacts supplémentaires : une ligne nom + email chacun, avec
+                  une croix pour la retirer. */}
+              {valeurs.autresContacts.map((contact, index) => {
+                const erreur = erreurs.autresContacts?.[index];
+                return (
+                  <Fragment key={index}>
+                    <Input
+                      value={contact.nom}
+                      onChange={(e) =>
+                        majContact(index, { nom: e.target.value })
+                      }
+                      aria-label={`Contact ${index + 2} — nom`}
+                      placeholder="Nom"
+                      // Une ligne vide vient d'être ajoutée : on y place le curseur.
+                      autoFocus={!contact.nom && !contact.email}
+                    />
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id={`contactEmail-${index}`}
+                          inputMode="email"
+                          value={contact.email}
+                          onChange={(e) =>
+                            majContact(index, { email: e.target.value })
+                          }
+                          aria-label={`Contact ${index + 2} — email`}
+                          aria-invalid={!!erreur}
+                          placeholder="Email"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Retirer ce contact"
+                          aria-label={`Retirer le contact ${index + 2}`}
+                          onClick={() => retirerContact(index)}
+                        >
+                          <X className="size-4 text-muted-foreground" />
+                        </Button>
+                      </div>
+                      {erreur && (
+                        <p className="text-xs text-danger">{erreur}</p>
+                      )}
+                    </div>
+                  </Fragment>
+                );
+              })}
 
               {/* Dossier (sur toute la largeur) — avec création à la volée.
                   Le bouton « + Nouveau » bascule un mini-champ qui permet de

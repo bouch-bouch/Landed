@@ -105,6 +105,14 @@ export const STATUTS_REPONSE_RECUE: Statut[] = [
   "Refusé",
 ];
 
+// --- Contacts supplémentaires ---------------------------------------------
+// Le contact principal reste dans « contactNom » / « contactEmail » ; les
+// suivants sont rangés dans la liste « autresContacts ».
+export type Contact = {
+  nom: string;
+  email: string;
+};
+
 // --- La candidature elle-même ---------------------------------------------
 export type Candidature = {
   id: string; // Identifiant unique (généré automatiquement)
@@ -122,6 +130,7 @@ export type Candidature = {
   lienOffre: string; // Optionnel (URL)
   contactNom: string; // Optionnel
   contactEmail: string; // Optionnel
+  autresContacts: Contact[]; // Contacts supplémentaires (liste vide si aucun)
   notes: string; // Texte libre
   // Dossier de rangement (null = candidature « non classée »).
   dossierId: string | null;

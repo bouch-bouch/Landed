@@ -15,6 +15,7 @@ import { STATUTS } from "./types";
 import type {
   Candidature,
   CandidatureSansId,
+  Contact,
   NiveauInteret,
   Source,
   Statut,
@@ -66,6 +67,7 @@ type LigneBdd = {
   lien_offre: string | null;
   contact_nom: string | null;
   contact_email: string | null;
+  autres_contacts: Contact[] | null;
   notes: string | null;
   dossier_id: string | null;
   cv_id: string | null;
@@ -90,6 +92,7 @@ function ligneVersCandidature(ligne: LigneBdd): Candidature {
     lienOffre: ligne.lien_offre ?? "",
     contactNom: ligne.contact_nom ?? "",
     contactEmail: ligne.contact_email ?? "",
+    autresContacts: ligne.autres_contacts ?? [],
     notes: ligne.notes ?? "",
     dossierId: ligne.dossier_id,
     cvId: ligne.cv_id,
@@ -116,6 +119,7 @@ function candidatureVersLigne(donnees: CandidatureSansId) {
     lien_offre: donnees.lienOffre,
     contact_nom: donnees.contactNom,
     contact_email: donnees.contactEmail,
+    autres_contacts: donnees.autresContacts,
     notes: donnees.notes,
     dossier_id: donnees.dossierId, // « null » = candidature non classée
     cv_id: donnees.cvId, // « null » = aucun CV associé
