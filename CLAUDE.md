@@ -24,7 +24,9 @@ L'objectif : centraliser ses candidatures, leur statut et les prochaines actions
 - Changements de schéma Supabase : ne lance pas le SQL toi-même — génère-le et donne-le à part, à coller dans Supabase (SQL Editor). Indique clairement quoi coller.
 - Charte graphique : crème/blanc + noir + orange, Fraunces pour les titres, Inter pour le corps, rendu soigné et non « généré par IA ». À respecter systématiquement.
 - Code commenté en français.
-- Déploiement (Vercel auto-déploie à chaque push) : pour un changement important ou visuel, commit en local mais NE PUSH PAS — attends qu'Alexandre teste et donne son feu vert. Pour les petits changements sûrs, tu peux commit et pousser. En cas de doute, demande.
+- Déploiement (Vercel auto-déploie à chaque push) : Claude peut faire le `git push` lui-même, mais
+  UNIQUEMENT après le feu vert explicite d'Alexandre, même pour un petit changement. Sans feu vert :
+  commit en local, puis attendre qu'il teste et valide.
 - À la fin de chaque tâche significative, mets à jour CLAUDE.md.
 
 ## Stack technique
@@ -426,7 +428,8 @@ Je travaille sur **deux machines** : un **PC Windows** et un **Mac**.
 Pour éviter les conflits :
 
 - **Au début de chaque session : `git pull`** (récupérer les dernières modifications).
-- **À la fin de chaque session : `git commit` puis `git push`** (sauvegarder et partager).
+- **À la fin de chaque session : `git commit`, puis `git push` après le feu vert explicite
+  d'Alexandre** (sauvegarder et partager).
 
 Dépôt distant : `https://github.com/bouch-bouch/Landed.git` (privé).
 
