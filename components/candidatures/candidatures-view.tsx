@@ -24,7 +24,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LayoutGrid, List, Plus, Trash2 } from "lucide-react";
+import { LayoutGrid, List, Plus, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +38,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CandidatureFormDialog } from "@/components/candidatures/candidature-form-dialog";
+import { EchecChargement } from "@/components/candidatures/echec-chargement";
 import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
 import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
@@ -65,6 +66,7 @@ export function CandidaturesView() {
   const {
     candidatures,
     pretes,
+    chargementEchoue,
     ajouter,
     modifier,
     supprimer,
@@ -82,6 +84,10 @@ export function CandidaturesView() {
   const [formOpen, setFormOpen] = useState(false);
   const [candidatureEnCours, setCandidatureEnCours] =
     useState<Candidature | null>(null);
+
+  // Message affiché en haut de page quand une action (suppression, glisser-
+  // déposer) a échoué. Les échecs du formulaire s'affichent dans celui-ci.
+  const [erreurAction, setErreurAction] = useState<string | null>(null);
 
   // Candidature dont on demande la suppression (null = pas de demande).
   const [candidatureASupprimer, setCandidatureASupprimer] =
@@ -226,18 +232,24 @@ export function CandidaturesView() {
     setFormOpen(true);
   }
 
-  function enregistrer(donnees: CandidatureSansId) {
-    if (candidatureEnCours) {
-      modifier(candidatureEnCours.id, donnees);
-    } else {
-      ajouter(donnees);
-    }
+  // Renvoie la promesse : le formulaire attend le résultat avant de se fermer.
+  function enregistrer(donnees: CandidatureSansId): Promise<void> {
+    return candidatureEnCours
+      ? modifier(candidatureEnCours.id, donnees)
+      : ajouter(donnees);
   }
 
-  function confirmerSuppression() {
-    if (candidatureASupprimer) {
-      supprimer(candidatureASupprimer.id);
-      setCandidatureASupprimer(null);
+  async function confirmerSuppression() {
+    if (!candidatureASupprimer) return;
+    const { id, entreprise } = candidatureASupprimer;
+    setCandidatureASupprimer(null);
+    setErreurAction(null);
+    try {
+      await supprimer(id);
+    } catch {
+      setErreurAction(
+        `La candidature chez ${entreprise} n'a pas été supprimée. Vérifiez votre connexion et réessayez.`,
+      );
     }
   }
 
@@ -283,20 +295,35 @@ export function CandidaturesView() {
     setSensTri((s) => (s === "asc" ? "desc" : "asc"));
   }
 
-  function executerSuppressionMultiple() {
-    supprimerPlusieurs(idsSelectionnesVisibles);
-    setSelection(new Set());
+  async function executerSuppressionMultiple() {
     setConfirmerSuppressionMultiple(false);
+    setErreurAction(null);
+    try {
+      await supprimerPlusieurs(idsSelectionnesVisibles);
+      setSelection(new Set());
+    } catch {
+      // La sélection est conservée, pour pouvoir réessayer directement.
+      setErreurAction(
+        "Les candidatures sélectionnées n'ont pas été supprimées. Vérifiez votre connexion et réessayez.",
+      );
+    }
   }
 
   // Changement de statut depuis le Kanban (drag & drop) : on met à jour
   // la candidature en gardant tous ses autres champs.
-  function changerStatut(id: string, nouveauStatut: Statut) {
+  async function changerStatut(id: string, nouveauStatut: Statut) {
     const candidature = candidatures.find((c) => c.id === id);
     if (!candidature) return;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { id: _id, ...sansId } = candidature;
-    modifier(id, { ...sansId, statut: nouveauStatut });
+    setErreurAction(null);
+    try {
+      await modifier(id, { ...sansId, statut: nouveauStatut });
+    } catch {
+      setErreurAction(
+        `Le statut de la candidature chez ${candidature.entreprise} n'a pas été modifié. Vérifiez votre connexion et réessayez.`,
+      );
+    }
   }
 
   function libelleCandidatures(n: number): string {
@@ -307,7 +334,7 @@ export function CandidaturesView() {
     <div>
       <PageHeader
         title={titre}
-        description={description}
+        description={chargementEchoue ? undefined : description}
         action={
           <div className="flex items-center gap-3">
             <VueToggle vueActuelle={vueParam} hrefVers={lienVers} />
@@ -319,8 +346,26 @@ export function CandidaturesView() {
         }
       />
 
+      {/* Échec d'une action (suppression, glisser-déposer) */}
+      {erreurAction && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
+        >
+          {erreurAction}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Fermer le message"
+            onClick={() => setErreurAction(null)}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      )}
+
       {/* Barre d'outils (recherche / filtres / tri) : vue Tableau uniquement. */}
-      {vueParam === "tableau" && (
+      {vueParam === "tableau" && !chargementEchoue && (
         <BarreOutilsCandidatures
           recherche={recherche}
           onRechercheChange={setRecherche}
@@ -367,8 +412,10 @@ export function CandidaturesView() {
         </div>
       )}
 
-      {/* La vue choisie */}
-      {vueParam === "kanban" ? (
+      {/* La vue choisie (ou un message si la liste n'a pas pu être chargée) */}
+      {chargementEchoue ? (
+        <EchecChargement />
+      ) : vueParam === "kanban" ? (
         <KanbanView
           candidatures={candidaturesAffichees}
           pretes={pretes}

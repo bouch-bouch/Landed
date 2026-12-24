@@ -97,8 +97,9 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   // Candidature à modifier, ou null pour un ajout.
   candidatureInitiale: Candidature | null;
-  // Appelée quand l'utilisateur valide le formulaire.
-  onEnregistrer: (donnees: CandidatureSansId) => void;
+  // Appelée quand l'utilisateur valide le formulaire. Si elle échoue, le
+  // formulaire reste ouvert avec la saisie et affiche un message.
+  onEnregistrer: (donnees: CandidatureSansId) => Promise<void>;
 };
 
 export function CandidatureFormDialog({
@@ -123,6 +124,11 @@ export function CandidatureFormDialog({
     contactEmail?: string;
     autresContacts?: Record<number, string>;
   }>({});
+
+  // Enregistrement en cours, et message si la base a refusé ou n'a pas répondu
+  // (sert aussi au téléchargement du CV et à la création de dossier).
+  const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
+  const [erreurAction, setErreurAction] = useState<string | null>(null);
 
   // Création de dossier à la volée :
   //   - « creationDossierOuverte » bascule l'affichage du mini-champ ;
@@ -166,6 +172,7 @@ export function CandidatureFormDialog({
         setCvSelectionne(VALEUR_SANS_CV);
       }
       setErreurs({});
+      setErreurAction(null);
       // On remet aussi l'état de la création de dossier à zéro.
       setCreationDossierOuverte(false);
       setNouveauDossierNom("");
@@ -202,6 +209,7 @@ export function CandidatureFormDialog({
   async function telechargerCvSelectionne() {
     const cv = cvs.find((c) => c.id === cvSelectionne);
     if (!cv) return;
+    setErreurAction(null);
     setLienCvEnCours(true);
     try {
       const url = await genererLienTelechargement(cv);
@@ -213,6 +221,7 @@ export function CandidatureFormDialog({
       lien.remove();
     } catch (e) {
       console.error("Échec de la génération du lien :", e);
+      setErreurAction("Le téléchargement du CV a échoué. Réessayez.");
     } finally {
       setLienCvEnCours(false);
     }
@@ -257,6 +266,7 @@ export function CandidatureFormDialog({
   async function creerDossierEtSelectionner() {
     const nom = nouveauDossierNom.trim();
     if (!nom) return;
+    setErreurAction(null);
     try {
       const nouveau = await ajouterDossier(nom);
       // On met à jour DIRECTEMENT l'état du menu déroulant (et plus rien d'autre).
@@ -265,12 +275,17 @@ export function CandidatureFormDialog({
       setNouveauDossierNom("");
     } catch (e) {
       console.error("Échec de la création du dossier :", e);
+      setErreurAction(
+        "Le dossier n'a pas été créé. Vérifiez votre connexion et réessayez.",
+      );
     }
   }
 
   // Validation + enregistrement.
-  function soumettre(evenement: React.FormEvent) {
+  async function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
+    if (enregistrementEnCours) return;
+    setErreurAction(null);
 
     // Vérifie les champs obligatoires (sans espaces superflus).
     const nouvellesErreurs: typeof erreurs = {};
@@ -322,13 +337,29 @@ export function CandidatureFormDialog({
       cvId: cvSelectionne === VALEUR_SANS_CV ? null : cvSelectionne,
     };
 
-    onEnregistrer(donneesAEnregistrer);
-    onOpenChange(false);
+    // On ne ferme le formulaire qu'une fois l'enregistrement confirmé.
+    setEnregistrementEnCours(true);
+    try {
+      await onEnregistrer(donneesAEnregistrer);
+      onOpenChange(false);
+    } catch {
+      setErreurAction(
+        "L'enregistrement a échoué. Votre saisie est conservée : vérifiez votre connexion et réessayez.",
+      );
+    } finally {
+      setEnregistrementEnCours(false);
+    }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-2xl">
+    <Dialog
+      open={open}
+      // Pas de fermeture pendant l'enregistrement : on attend le résultat.
+      onOpenChange={(ouvert) => {
+        if (!enregistrementEnCours) onOpenChange(ouvert);
+      }}
+    >
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="px-6 pt-6 pb-4">
           <DialogTitle className="text-lg">
             {modeModification
@@ -340,9 +371,11 @@ export function CandidatureFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Le formulaire défile si l'écran est petit (beaucoup de champs). */}
+        {/* Le formulaire défile si l'écran est petit (beaucoup de champs). La
+            zone de champs rétrécit au besoin (« min-h-0 ») : le message d'échec
+            et les boutons restent toujours visibles. */}
         <form onSubmit={soumettre} className="flex min-h-0 flex-col">
-          <div className="max-h-[60vh] overflow-y-auto px-6 py-2">
+          <div className="max-h-[60vh] min-h-0 overflow-y-auto px-6 py-2">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Entreprise (obligatoire) */}
               <div className="flex flex-col gap-1.5">
@@ -784,16 +817,31 @@ export function CandidatureFormDialog({
             </div>
           </div>
 
-          <DialogFooter className="mt-0">
+          {/* Message d'échec : hors de la zone qui défile, donc toujours visible. */}
+          {erreurAction && (
+            <p
+              role="alert"
+              className="mx-6 my-3 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
+            >
+              {erreurAction}
+            </p>
+          )}
+
+          <DialogFooter className="m-0">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
+              disabled={enregistrementEnCours}
             >
               Annuler
             </Button>
-            <Button type="submit">
-              {modeModification ? "Enregistrer" : "Ajouter"}
+            <Button type="submit" disabled={enregistrementEnCours}>
+              {enregistrementEnCours
+                ? "Enregistrement…"
+                : modeModification
+                  ? "Enregistrer"
+                  : "Ajouter"}
             </Button>
           </DialogFooter>
         </form>

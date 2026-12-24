@@ -432,6 +432,34 @@ ajouté. Cliquer dessus ouvre la candidature.
    `inputMode="email"` et non `type="email"`, sinon le navigateur afficherait
    son propre message avant le nôtre.
 
+**Échecs visibles (plus d'erreur silencieuse).** Aucun SQL. Réalisé :
+
+1. **Magasin** → `lib/candidatures/store.tsx` : `ajouter`, `modifier`,
+   `supprimer` et `supprimerPlusieurs` renvoient une promesse et relancent
+   l'erreur en cas d'échec. **Règle : tout appel doit être attendu (`await`)
+   dans un `try/catch` qui affiche un message.**
+2. **Formulaire** → ne se ferme qu'une fois l'enregistrement confirmé. En cas
+   d'échec : message rouge au-dessus des boutons, saisie conservée. Boutons
+   bloqués pendant l'attente (évite les doublons). Même message pour le
+   téléchargement du CV et la création de dossier à la volée.
+3. **Page Candidatures** → bandeau rouge refermable (`erreurAction`) pour le
+   glisser-déposer et les suppressions ; la sélection multiple est conservée.
+4. **Barre latérale** → court message sous « Dossiers » (créer, renommer,
+   supprimer).
+5. **Chargement en échec** → `components/candidatures/echec-chargement.tsx`
+   (Dashboard et Candidatures) : message + bouton « Réessayer » (relance
+   candidatures et dossiers). `chargementEchoue` (magasin) est distinct d'une
+   liste vide : ne jamais afficher « Aucune candidature » dans ce cas.
+6. **Petit écran** : dans le formulaire, seule la zone de champs rétrécit et
+   défile ; le message et les boutons restent visibles.
+
+**À corriger (bug connu) : CV principal.** Dans `lib/cvs/db.ts`, `uploaderCv` et
+`definirCvPrincipal` retirent le statut « principal » de l'ancien CV AVANT de
+l'attribuer au nouveau. Si la seconde étape échoue, plus aucun CV n'est
+principal, et `components/profil/profil-view.tsx` n'affiche alors que la zone
+d'envoi : les CV semblent avoir disparu alors qu'ils existent toujours. Pistes :
+afficher les CV même sans principal, et rétablir l'ancien en cas d'échec.
+
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
 

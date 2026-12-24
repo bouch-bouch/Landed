@@ -21,13 +21,14 @@ import { SelecteurDossier } from "@/components/dashboard/selecteur-dossier";
 import { ChiffresCles } from "@/components/dashboard/chiffres-cles";
 import { RepartitionStatuts } from "@/components/dashboard/repartition-statuts";
 import { EntonnoirPipeline } from "@/components/dashboard/entonnoir-pipeline";
+import { EchecChargement } from "@/components/candidatures/echec-chargement";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
 import { dateDuJourISO } from "@/lib/candidatures/filtres";
 import { calculerStats } from "@/lib/candidatures/stats";
 
 export function DashboardView() {
-  const { candidatures, pretes } = useCandidatures();
+  const { candidatures, pretes, chargementEchoue } = useCandidatures();
   const { dossiers } = useDossiers();
 
   // Filtre dossier piloté par l'URL (null = tous les dossiers).
@@ -67,11 +68,13 @@ export function DashboardView() {
     <div>
       <PageHeader
         title="Dashboard"
-        description={description}
+        description={chargementEchoue ? undefined : description}
         action={<SelecteurDossier dossierParam={dossierParam} />}
       />
 
-      {vide ? (
+      {chargementEchoue ? (
+        <EchecChargement />
+      ) : vide ? (
         <Card className="items-center py-16 text-center">
           <p className="text-sm text-muted-foreground">
             {candidatures.length === 0

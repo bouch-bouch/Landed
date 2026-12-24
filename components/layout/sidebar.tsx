@@ -76,6 +76,8 @@ export function Sidebar({ email }: { email: string }) {
   const [editionId, setEditionId] = useState<string | null>(null);
   const [editionNom, setEditionNom] = useState("");
   const [aSupprimer, setASupprimer] = useState<Dossier | null>(null);
+  // Message affiché sous le titre « Dossiers » quand une action a échoué.
+  const [erreurDossier, setErreurDossier] = useState<string | null>(null);
 
   // Déconnexion : ferme la session Supabase puis renvoie vers /login.
   async function seDeconnecter() {
@@ -89,12 +91,14 @@ export function Sidebar({ email }: { email: string }) {
   async function creerDossier() {
     const nom = nouveauNom.trim();
     if (!nom) return;
+    setErreurDossier(null);
     try {
       await ajouter(nom);
       setNouveauNom("");
       setCreationOuverte(false);
     } catch (e) {
       console.error("Échec de la création du dossier :", e);
+      setErreurDossier("Le dossier n'a pas été créé. Réessayez.");
     }
   }
 
@@ -114,11 +118,13 @@ export function Sidebar({ email }: { email: string }) {
     if (!editionId) return;
     const nom = editionNom.trim();
     if (!nom) return;
+    setErreurDossier(null);
     try {
       await renommer(editionId, nom);
       annulerEdition();
     } catch (e) {
       console.error("Échec du renommage :", e);
+      setErreurDossier("Le dossier n'a pas été renommé. Réessayez.");
     }
   }
 
@@ -126,6 +132,7 @@ export function Sidebar({ email }: { email: string }) {
   async function confirmerSuppression() {
     if (!aSupprimer) return;
     const idSupprime = aSupprimer.id;
+    setErreurDossier(null);
     try {
       await supprimer(idSupprime);
       // Si on était en train de filtrer sur ce dossier, on revient à « Tous ».
@@ -137,6 +144,7 @@ export function Sidebar({ email }: { email: string }) {
       await rechargerCandidatures();
     } catch (e) {
       console.error("Échec de la suppression :", e);
+      setErreurDossier("Le dossier n'a pas été supprimé. Réessayez.");
     } finally {
       setASupprimer(null);
     }
@@ -220,6 +228,12 @@ export function Sidebar({ email }: { email: string }) {
             </Button>
           )}
         </div>
+
+        {erreurDossier && (
+          <p role="alert" className="mb-2 px-3 text-xs text-danger">
+            {erreurDossier}
+          </p>
+        )}
 
         {creationOuverte && (
           <div className="mb-2 flex items-center gap-1 px-2">

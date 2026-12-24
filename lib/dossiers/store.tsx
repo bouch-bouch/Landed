@@ -36,6 +36,8 @@ type ContexteDossiers = {
   ajouter: (nom: string) => Promise<Dossier>;
   renommer: (id: string, nom: string) => Promise<Dossier>;
   supprimer: (id: string) => Promise<void>;
+  // Relance le chargement (bouton « Réessayer » après un échec).
+  recharger: () => Promise<void>;
 };
 
 const Contexte = createContext<ContexteDossiers | null>(null);
@@ -94,7 +96,9 @@ export function DossiersProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Contexte.Provider value={{ dossiers, pretes, ajouter, renommer, supprimer }}>
+    <Contexte.Provider
+      value={{ dossiers, pretes, ajouter, renommer, supprimer, recharger }}
+    >
       {children}
     </Contexte.Provider>
   );

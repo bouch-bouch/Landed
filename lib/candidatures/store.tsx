@@ -30,13 +30,17 @@ import { creerClientNavigateur } from "@/lib/supabase/client";
 // Ce que le magasin expose aux composants.
 type ContexteCandidatures = {
   candidatures: Candidature[];
-  // « pretes » passe à true une fois les données chargées depuis Supabase.
+  // « pretes » passe à true une fois les données RÉELLEMENT chargées.
   pretes: boolean;
-  ajouter: (donnees: CandidatureSansId) => void;
-  modifier: (id: string, donnees: CandidatureSansId) => void;
-  supprimer: (id: string) => void;
+  // true si le chargement a échoué et qu'on n'a donc aucune liste à montrer
+  // (à ne pas confondre avec « aucune candidature »).
+  chargementEchoue: boolean;
+  // Ces actions échouent (promesse rejetée) si la base n'a rien enregistré.
+  ajouter: (donnees: CandidatureSansId) => Promise<void>;
+  modifier: (id: string, donnees: CandidatureSansId) => Promise<void>;
+  supprimer: (id: string) => Promise<void>;
   // Suppression en lot (case à cocher → bouton « Supprimer la sélection »).
-  supprimerPlusieurs: (ids: string[]) => void;
+  supprimerPlusieurs: (ids: string[]) => Promise<void>;
   // Force un rechargement complet depuis la base. Utile par exemple quand un
   // dossier est supprimé : les candidatures qui y étaient repassent côté base
   // à « non classées » (ON DELETE SET NULL) — il faut resynchroniser le cache.
@@ -48,15 +52,17 @@ const Contexte = createContext<ContexteCandidatures | null>(null);
 export function CandidaturesProvider({ children }: { children: ReactNode }) {
   const [candidatures, setCandidatures] = useState<Candidature[]>([]);
   const [pretes, setPretes] = useState(false);
+  const [erreurChargement, setErreurChargement] = useState(false);
 
   // Recharge la liste complète depuis Supabase.
   async function recharger() {
+    setErreurChargement(false);
     try {
       setCandidatures(await listerCandidatures());
+      setPretes(true);
     } catch (e) {
       console.error("Échec du chargement des candidatures :", e);
-    } finally {
-      setPretes(true);
+      setErreurChargement(true);
     }
   }
 
@@ -73,58 +79,62 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
         recharger();
       } else if (evenement === "SIGNED_OUT") {
         setCandidatures([]);
+        setPretes(false);
       }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
+  // Les quatre actions ci-dessous préviennent l'appelant en cas d'échec (elles
+  // relancent l'erreur) : c'est l'écran concerné qui affiche le message.
+  // Avant cela, on resynchronise la liste avec la base.
+  function signalerEchec(action: string, e: unknown): never {
+    console.error(`Échec (${action}) :`, e);
+    recharger();
+    throw e;
+  }
+
   // Ajoute une candidature (placée en haut de la liste une fois enregistrée).
-  function ajouter(donnees: CandidatureSansId) {
-    insererCandidature(donnees)
-      .then((nouvelle) => setCandidatures((liste) => [nouvelle, ...liste]))
-      .catch((e) => {
-        console.error("Échec de l'ajout :", e);
-        recharger(); // On resynchronise avec la base en cas d'erreur.
-      });
+  async function ajouter(donnees: CandidatureSansId) {
+    try {
+      const nouvelle = await insererCandidature(donnees);
+      setCandidatures((liste) => [nouvelle, ...liste]);
+    } catch (e) {
+      signalerEchec("ajout", e);
+    }
   }
 
   // Modifie une candidature existante.
-  function modifier(id: string, donnees: CandidatureSansId) {
-    majCandidature(id, donnees)
-      .then((maj) =>
-        setCandidatures((liste) => liste.map((c) => (c.id === id ? maj : c))),
-      )
-      .catch((e) => {
-        console.error("Échec de la modification :", e);
-        recharger();
-      });
+  async function modifier(id: string, donnees: CandidatureSansId) {
+    try {
+      const maj = await majCandidature(id, donnees);
+      setCandidatures((liste) => liste.map((c) => (c.id === id ? maj : c)));
+    } catch (e) {
+      signalerEchec("modification", e);
+    }
   }
 
   // Supprime une candidature.
-  function supprimer(id: string) {
-    supprimerCandidature(id)
-      .then(() =>
-        setCandidatures((liste) => liste.filter((c) => c.id !== id)),
-      )
-      .catch((e) => {
-        console.error("Échec de la suppression :", e);
-        recharger();
-      });
+  async function supprimer(id: string) {
+    try {
+      await supprimerCandidature(id);
+      setCandidatures((liste) => liste.filter((c) => c.id !== id));
+    } catch (e) {
+      signalerEchec("suppression", e);
+    }
   }
 
   // Supprime plusieurs candidatures (par ids) en un seul appel à la base.
-  function supprimerPlusieurs(ids: string[]) {
+  async function supprimerPlusieurs(ids: string[]) {
     if (ids.length === 0) return;
     const idsSet = new Set(ids);
-    supprimerCandidatures(ids)
-      .then(() =>
-        setCandidatures((liste) => liste.filter((c) => !idsSet.has(c.id))),
-      )
-      .catch((e) => {
-        console.error("Échec de la suppression multiple :", e);
-        recharger();
-      });
+    try {
+      await supprimerCandidatures(ids);
+      setCandidatures((liste) => liste.filter((c) => !idsSet.has(c.id)));
+    } catch (e) {
+      signalerEchec("suppression multiple", e);
+    }
   }
 
   return (
@@ -132,6 +142,9 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
       value={{
         candidatures,
         pretes,
+        // Si une liste est déjà affichée, on la garde : l'échec d'un simple
+        // rafraîchissement ne doit pas la faire disparaître.
+        chargementEchoue: erreurChargement && !pretes,
         ajouter,
         modifier,
         supprimer,
