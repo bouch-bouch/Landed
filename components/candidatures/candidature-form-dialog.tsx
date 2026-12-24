@@ -84,13 +84,6 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   // Candidature à modifier, ou null pour un ajout.
   candidatureInitiale: Candidature | null;
-  // Valeurs de pré-remplissage pour un AJOUT (ex. « Ajout rapide depuis un
-  // lien »). Ignorées en mode modification. Seuls les champs fournis écrasent
-  // les valeurs par défaut.
-  valeursInitiales?: Partial<CandidatureSansId> | null;
-  // Petit message d'information affiché en haut du formulaire (ex. « Je n'ai
-  // pas pu tout lire automatiquement, complète à la main »). Optionnel.
-  messageInfo?: string | null;
   // Appelée quand l'utilisateur valide le formulaire.
   onEnregistrer: (donnees: CandidatureSansId) => void;
 };
@@ -99,8 +92,6 @@ export function CandidatureFormDialog({
   open,
   onOpenChange,
   candidatureInitiale,
-  valeursInitiales,
-  messageInfo,
   onEnregistrer,
 }: Props) {
   // On est en mode « modification » si une candidature de départ est fournie.
@@ -150,15 +141,9 @@ export function CandidatureFormDialog({
         // Menu « CV utilisé » : on part du CV déjà associé à la candidature.
         setCvSelectionne(champs.cvId ?? VALEUR_SANS_CV);
       } else {
-        // Ajout : valeurs par défaut, éventuellement complétées par les
-        // valeurs de pré-remplissage (« Ajout rapide depuis un lien »).
-        const base = valeursParDefaut();
-        setValeurs(valeursInitiales ? { ...base, ...valeursInitiales } : base);
-        // Le dossier de pré-remplissage est rare, mais on le respecte s'il est
-        // fourni (sinon « Non classé »).
-        setDossierSelectionne(
-          valeursInitiales?.dossierId ?? VALEUR_SANS_DOSSIER,
-        );
+        // Ajout : valeurs par défaut, sans dossier.
+        setValeurs(valeursParDefaut());
+        setDossierSelectionne(VALEUR_SANS_DOSSIER);
         // En création : « Aucun » par défaut, remplacé par le CV principal
         // une fois la liste des CV chargée (voir l'effet dédié plus bas).
         setCvSelectionne(VALEUR_SANS_CV);
@@ -168,7 +153,7 @@ export function CandidatureFormDialog({
       setCreationDossierOuverte(false);
       setNouveauDossierNom("");
     }
-  }, [open, candidatureInitiale, valeursInitiales]);
+  }, [open, candidatureInitiale]);
 
   // Charge la liste des CV de l'utilisateur à chaque ouverture du formulaire.
   // Pour une NOUVELLE candidature, on présélectionne le CV principal (is_primary)
@@ -287,14 +272,6 @@ export function CandidatureFormDialog({
         {/* Le formulaire défile si l'écran est petit (beaucoup de champs). */}
         <form onSubmit={soumettre} className="flex min-h-0 flex-col">
           <div className="max-h-[60vh] overflow-y-auto px-6 py-2">
-            {/* Petit message d'information (ex. pré-remplissage partiel après
-                un « Ajout rapide depuis un lien »). Affiché seulement s'il est
-                fourni et hors mode modification. */}
-            {messageInfo && !modeModification && (
-              <p className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground">
-                {messageInfo}
-              </p>
-            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Entreprise (obligatoire) */}
               <div className="flex flex-col gap-1.5">

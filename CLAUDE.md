@@ -385,70 +385,21 @@ modification de base. Réalisé :
    des candidatures — l'info vit dans le formulaire / le détail.
 6. **Auth non touchée.**
 
-**Phase 12 (ajout rapide depuis un lien) terminée.** Aucun SQL, aucune
-modification de base. Réalisé :
+**Phase 12 (ajout rapide depuis un lien) : RETIRÉE.** La fonctionnalité (bouton,
+fenêtre « Colle le lien de l'offre », route `app/api/extraire-offre`,
+pré-remplissage et bandeau d'info du formulaire) a été supprimée à la demande
+d'Alexandre. Ne pas la réintroduire sans demande explicite. Ce qui en reste :
 
-1. **Choix d'architecture** : pas de nouvelle colonne `source_url`. Le modèle
-   avait DÉJÀ le champ `lienOffre` (colonne `lien_offre`, label « Lien vers
-   l'offre ») qui fait exactement le même travail — on le **réutilise** pour
-   éviter un doublon. **Aucune migration Supabase nécessaire.**
-2. **Route serveur d'extraction** → `app/api/extraire-offre/route.ts` (Route
-   Handler **POST**, `dynamic = "force-dynamic"`). Reçoit `{ url }`, récupère la
-   page avec un User-Agent de navigateur classique (timeout 8 s,
-   `AbortController`) et tente d'extraire, par ordre de priorité :
-   1. données structurées schema.org **JobPosting** en **JSON-LD** (`title` →
-      poste ; `hiringOrganization.name` → entreprise ; gère objet seul, tableau
-      et `@graph`) ;
-   2. sinon **Open Graph** (`og:title`, `og:site_name`) puis la balise
-      `<title>`.
-   Renvoie `{ entreprise, poste, source_url, lue }`. **Aucune API payante /
-   clé externe** : lecture des seules métadonnées publiques. **Robuste** : page
-   inaccessible / protégée (LinkedIn…) / réseau coupé → ne plante pas, renvoie
-   l'URL et des champs vides avec `lue: false`. La route est derrière l'auth
-   (le middleware exige une session) — auth non touchée.
-3. **Fenêtre « Ajout rapide »** →
-   `components/candidatures/ajout-rapide-dialog.tsx` : champ « Colle le lien de
-   l'offre » + bouton « Analyser » (état de chargement). Appelle la route, puis
-   transmet au parent les valeurs trouvées à pré-remplir + un avertissement
-   éventuel.
-4. **Bouton « Ajout rapide »** (variant `outline`) ajouté à côté de « Ajouter
-   une candidature » dans l'en-tête de `/candidatures`
-   (`components/candidatures/candidatures-view.tsx`).
-5. **Pré-remplissage du formulaire existant** : `CandidatureFormDialog` accepte
-   deux nouvelles props optionnelles — `valeursInitiales`
-   (`Partial<CandidatureSansId>`, appliquées seulement en mode AJOUT) et
-   `messageInfo` (petit bandeau ambre en haut du formulaire). Après analyse, on
-   ouvre le formulaire habituel pré-rempli (entreprise, poste, `lienOffre` =
-   URL source, statut « À postuler ») ; tout reste corrigeable avant
-   enregistrement, qui crée la candidature normalement. Si la lecture a échoué
-   ou est partielle : message « Je n'ai pas pu tout lire automatiquement,
-   complète à la main ».
-6. **Champ « Lien vers l'offre »** : déjà présent dans le formulaire (création
-   + édition), inchangé.
-7. **Bouton « Voir l'offre »** (icône `ExternalLink`) dans la colonne d'actions
+1. **Champ « Lien vers l'offre »** (`lienOffre`, colonne `lien_offre`) dans le
+   formulaire, en création et en édition.
+2. **Bouton « Voir l'offre »** (icône `ExternalLink`) dans la colonne d'actions
    du tableau, visible uniquement si la candidature a un lien ; ouvre l'URL dans
    un nouvel onglet (`target="_blank"`, `rel="noopener noreferrer"`).
-
-**Ajustements Phase 12 (sources + fiabilité de l'entreprise).** Aucun SQL
-(colonne `source` = `text not null`, sans contrainte CHECK/enum — les anciennes
-valeurs restent valides). Réalisé :
-
-1. **Liste « Source » enrichie** → `lib/candidatures/types.ts` (constante
-   `SOURCES`, source unique) : LinkedIn, Welcome to the Jungle, JobTeaser,
-   Indeed, Glassdoor, Apec, HelloWork, eFinancialCareers, Site carrière de
-   l'entreprise, Career center / école, Cooptation / recommandation,
-   Candidature spontanée, Salon / forum, Autre.
-2. **Compatibilité ascendante** → `components/candidatures/candidature-form-dialog.tsx` :
-   si la candidature éditée a une ancienne valeur de source absente de la liste
-   (ex. « Site carrière », « Cooptation »), elle est ajoutée en tête du menu
-   pour rester affichable (rien n'est perdu/cassé).
-3. **Extraction — entreprise fiable uniquement** →
-   `app/api/extraire-offre/route.ts` : le champ **entreprise** n'est désormais
-   renseigné QUE depuis le JSON-LD JobPosting (`hiringOrganization.name`). On
-   n'utilise PLUS `og:site_name` ni `<title>` pour deviner l'entreprise (ça
-   produisait des libellés faux). Le **poste** peut toujours venir du JSON-LD,
-   puis `og:title`, puis `<title>`. Si l'entreprise n'est pas trouvée de façon
-   fiable, le champ reste **vide**.
+3. **Liste « Source » enrichie** → `lib/candidatures/types.ts` (constante
+   `SOURCES`, source unique). Aucun SQL : la colonne `source` est un `text` sans
+   contrainte. Si une candidature a une ancienne valeur absente de la liste
+   (ex. « Site carrière », « Cooptation »), le formulaire l'ajoute en tête du
+   menu pour ne rien perdre.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
