@@ -281,6 +281,7 @@ function Carte({
   estDragee: boolean;
   estApercu?: boolean;
 }) {
+  const commentaire = candidature.notes.trim();
   const couleurBande = COULEUR_PAR_TON[TON_PAR_STATUT[candidature.statut]];
 
   return (
@@ -320,6 +321,17 @@ function Carte({
       {candidature.prochaineAction && (
         <p className="mt-2 line-clamp-2 text-xs text-foreground/70 italic">
           → {candidature.prochaineAction}
+        </p>
+      )}
+
+      {/* Commentaire (champ « Notes »), si renseigné : 2 lignes maximum,
+          texte complet au survol. */}
+      {commentaire && (
+        <p
+          title={commentaire}
+          className="mt-2 line-clamp-2 text-xs wrap-anywhere text-muted-foreground"
+        >
+          {commentaire}
         </p>
       )}
 

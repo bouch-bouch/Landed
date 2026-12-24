@@ -11,6 +11,7 @@
 
 "use client";
 
+import { Fragment } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -140,6 +141,7 @@ export function TableauView({
           {pretes &&
             candidatures.map((candidature) => {
               const estCochee = selection.has(candidature.id);
+              const commentaire = candidature.notes.trim();
               // État de la relance (en ignorant les candidatures terminées)
               // → accent coloré à gauche de la ligne.
               const etat = etatRelanceCandidature(candidature, aujourdhui);
@@ -150,101 +152,138 @@ export function TableauView({
                     ? "border-l-2 border-l-warning"
                     : "border-l-2 border-l-transparent";
               return (
-                <TableRow
-                  key={candidature.id}
-                  onClick={() => onModifier(candidature)}
-                  data-state={estCochee ? "selected" : undefined}
-                  className={cn(
-                    "cursor-pointer",
-                    estCochee && "bg-accent/30 hover:bg-accent/50",
-                  )}
-                >
-                  {/* Case à cocher : on stoppe la propagation pour ne pas
-                      ouvrir le formulaire de modification en même temps.
-                      C'est aussi cette première cellule qui porte l'accent
-                      coloré de relance (bordure gauche). */}
-                  <TableCell
-                    onClick={(e) => e.stopPropagation()}
-                    className={accentRelance}
-                  >
-                    <Checkbox
-                      checked={estCochee}
-                      onCheckedChange={(coche) =>
-                        onToggleLigne(candidature.id, coche === true)
-                      }
-                      aria-label={`Sélectionner ${candidature.entreprise}`}
-                    />
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {candidature.entreprise}
-                  </TableCell>
-                  <TableCell>{candidature.poste}</TableCell>
-                  <TableCell>
-                    <StatutBadge statut={candidature.statut} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {candidature.dossierId
-                      ? (nomParDossierId.get(candidature.dossierId) ?? "—")
-                      : "—"}
-                  </TableCell>
-                  <TableCell>
-                    {formaterDate(candidature.dateCandidature)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {candidature.prochaineAction || "—"}
-                  </TableCell>
-                  {/* Relance : date de la prochaine action, mise en évidence
-                      selon qu'elle est en retard / aujourd'hui / à venir.
-                      « — » s'il n'y a pas de relance à suivre (pas de date, ou
-                      candidature terminée). */}
-                  <TableCell>
-                    {etat === "aucune" ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      <RelanceBadge
-                        candidature={candidature}
-                        aujourdhui={aujourdhui}
-                      />
+                <Fragment key={candidature.id}>
+                  <TableRow
+                    onClick={() => onModifier(candidature)}
+                    data-state={estCochee ? "selected" : undefined}
+                    className={cn(
+                      "cursor-pointer",
+                      // Avec un commentaire : pas de trait entre les deux
+                      // lignes, et elles se colorent ensemble au survol.
+                      commentaire && "border-b-0",
+                      commentaire &&
+                        !estCochee &&
+                        "has-[+tr:hover]:bg-muted/50",
+                      estCochee && "bg-accent/30 hover:bg-accent/50",
                     )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {/* Actions de la ligne : on stoppe la propagation pour ne
-                        pas ouvrir le formulaire de modification en même temps. */}
-                    <div className="flex items-center justify-end gap-0.5">
-                      {/* « Voir l'offre » : visible seulement si un lien est
-                          renseigné. Ouvre l'offre dans un nouvel onglet. */}
-                      {candidature.lienOffre && (
+                  >
+                    {/* Case à cocher : on stoppe la propagation pour ne pas
+                        ouvrir le formulaire de modification en même temps.
+                        C'est aussi cette première cellule qui porte l'accent
+                        coloré de relance (bordure gauche). */}
+                    <TableCell
+                      onClick={(e) => e.stopPropagation()}
+                      className={accentRelance}
+                    >
+                      <Checkbox
+                        checked={estCochee}
+                        onCheckedChange={(coche) =>
+                          onToggleLigne(candidature.id, coche === true)
+                        }
+                        aria-label={`Sélectionner ${candidature.entreprise}`}
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      {candidature.entreprise}
+                    </TableCell>
+                    <TableCell>{candidature.poste}</TableCell>
+                    <TableCell>
+                      <StatutBadge statut={candidature.statut} />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {candidature.dossierId
+                        ? (nomParDossierId.get(candidature.dossierId) ?? "—")
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {formaterDate(candidature.dateCandidature)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {candidature.prochaineAction || "—"}
+                    </TableCell>
+                    {/* Relance : date de la prochaine action, mise en évidence
+                        selon qu'elle est en retard / aujourd'hui / à venir.
+                        « — » s'il n'y a pas de relance à suivre (pas de date, ou
+                        candidature terminée). */}
+                    <TableCell>
+                      {etat === "aucune" ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <RelanceBadge
+                          candidature={candidature}
+                          aujourdhui={aujourdhui}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {/* Actions de la ligne : on stoppe la propagation pour ne
+                          pas ouvrir le formulaire de modification en même temps. */}
+                      <div className="flex items-center justify-end gap-0.5">
+                        {/* « Voir l'offre » : visible seulement si un lien est
+                            renseigné. Ouvre l'offre dans un nouvel onglet. */}
+                        {candidature.lienOffre && (
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Voir l'offre de ${candidature.entreprise}`}
+                            title="Voir l'offre"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <a
+                              href={candidature.lienOffre}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <ExternalLink className="size-4 text-muted-foreground" />
+                            </a>
+                          </Button>
+                        )}
                         <Button
-                          asChild
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Voir l'offre de ${candidature.entreprise}`}
-                          title="Voir l'offre"
-                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Supprimer la candidature ${candidature.entreprise}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSupprimer(candidature);
+                          }}
                         >
-                          <a
-                            href={candidature.lienOffre}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <ExternalLink className="size-4 text-muted-foreground" />
-                          </a>
+                          <Trash2 className="size-4 text-muted-foreground" />
                         </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                  {/* Commentaire (champ « Notes ») : seconde ligne, seulement
+                      s'il y en a un. 2 lignes maximum, texte complet au survol. */}
+                  {commentaire && (
+                    <TableRow
+                      onClick={() => onModifier(candidature)}
+                      data-state={estCochee ? "selected" : undefined}
+                      className={cn(
+                        "cursor-pointer",
+                        estCochee
+                          ? "bg-accent/30 hover:bg-accent/50"
+                          : "[tr:hover+&]:bg-muted/50",
                       )}
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Supprimer la candidature ${candidature.entreprise}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSupprimer(candidature);
-                        }}
+                    >
+                      {/* Cellule vide sous la case : prolonge l'accent de relance. */}
+                      <TableCell className={cn("p-0", accentRelance)} />
+                      <TableCell
+                        colSpan={colonnes.length + 1}
+                        className="pt-0 whitespace-normal"
                       >
-                        <Trash2 className="size-4 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                        {/* « w-0 min-w-full » : un long texte n'élargit pas
+                            les colonnes du tableau. */}
+                        <p
+                          title={commentaire}
+                          className="line-clamp-2 w-0 min-w-full text-xs wrap-anywhere text-muted-foreground"
+                        >
+                          {commentaire}
+                        </p>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
               );
             })}
         </TableBody>

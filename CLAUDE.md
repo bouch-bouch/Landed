@@ -401,6 +401,17 @@ d'Alexandre. Ne pas la réintroduire sans demande explicite. Ce qui en reste :
    (ex. « Site carrière », « Cooptation »), le formulaire l'ajoute en tête du
    menu pour ne rien perdre.
 
+**Commentaires visibles sur la page Candidatures.** Aucun SQL : on affiche le
+champ existant « Notes » (`notes`), 2 lignes maximum puis « … », texte complet
+au survol (`title`). Sans commentaire (ou seulement des espaces) : rien n'est
+ajouté. Cliquer dessus ouvre la candidature.
+
+1. **Tableau** → `components/candidatures/tableau-view.tsx` : seconde ligne sous
+   la candidature, en petit et en gris. Les deux lignes se colorent ensemble au
+   survol et partagent l'accent de relance (bordure gauche).
+2. **Kanban** → `components/candidatures/kanban-view.tsx` : même principe sur la
+   carte, sous la prochaine action.
+
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
 
