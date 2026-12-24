@@ -473,6 +473,39 @@ ajouté. Cliquer dessus ouvre la candidature.
 repassent à « Aucun » (`ON DELETE SET NULL`), sans avertissement. Ne pas traiter
 sans demande explicite.
 
+**Connexion Gmail (lecture seule) et échanges par candidature.** Réalisé :
+
+1. **SQL séparé** (exécuté à la main) → `supabase/migration_gmail.sql` : table
+   `gmail_connexions` (une ligne par utilisateur, jeton chiffré). RLS active
+   SANS règle et droits retirés au navigateur : seul le serveur y accède, via
+   `lib/supabase/admin.ts` (clé service role).
+2. **OAuth Google** → `app/api/gmail/` : `connecter` (POST), `callback`,
+   `statut`, `deconnecter` (POST uniquement), `echanges`. Permission unique :
+   `gmail.readonly`. « State » lié à l'utilisateur, valable 10 min, effacé dès
+   le premier retour (`lib/gmail/etat-oauth.ts`).
+3. **Jeton** chiffré en AES-256-GCM (`lib/gmail/chiffrement.ts`), lié à
+   l'utilisateur. Déconnexion : révocation chez Google PUIS suppression ; si
+   Google ne répond pas, le jeton est conservé et un message s'affiche.
+4. **Échanges** → `lib/gmail/google.ts` : 10 derniers emails avec les contacts
+   ENREGISTRÉS (en-têtes et extrait seulement, jamais le contenu). Adresses
+   validées strictement avant la recherche, puis présence exacte revérifiée
+   dans les en-têtes. Sa propre adresse est ignorée.
+5. **Interface** → `components/profil/connexions.tsx` (Profil) et
+   `components/candidatures/echanges-gmail.tsx` (édition d'une candidature,
+   chargement indépendant du formulaire).
+
+**Règles à respecter pour Gmail :** lecture seule, aucun email enregistré en
+base, en cache ou dans les logs, aucune donnée envoyée à un tiers.
+
+Variables (`.env.local` ET Vercel) : `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GMAIL_TOKEN_KEY` (32 octets en base64, IDENTIQUE partout car la base est
+partagée), `SUPABASE_SERVICE_ROLE_KEY`. Adresses déclarées chez Google :
+`localhost:3000` et `landed-puce.vercel.app` (constante `ORIGINES`).
+
+> Limites : application Google en mode « Testing » → accès coupé au bout de
+> 7 jours (« Reconnecter Gmail »). Pour ouvrir à d'autres utilisateurs, Google
+> exige une validation (permission « restreinte »).
+
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
 

@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { EchangesGmail } from "@/components/candidatures/echanges-gmail";
 import {
   NIVEAUX_INTERET,
   SOURCES,
@@ -390,9 +391,10 @@ export function CandidatureFormDialog({
 
         {/* Le formulaire défile si l'écran est petit (beaucoup de champs). La
             zone de champs rétrécit au besoin (« min-h-0 ») : le message d'échec
-            et les boutons restent toujours visibles. */}
+            et les boutons restent toujours visibles. « relative » : retient les
+            éléments invisibles des menus, qui décalaient sinon la fenêtre. */}
         <form onSubmit={soumettre} className="flex min-h-0 flex-col">
-          <div className="max-h-[60vh] min-h-0 overflow-y-auto px-6 py-2">
+          <div className="relative max-h-[60vh] min-h-0 overflow-y-auto px-6 py-2">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Entreprise (obligatoire) */}
               <div className="flex flex-col gap-1.5">
@@ -844,6 +846,16 @@ export function CandidatureFormDialog({
                   rows={4}
                 />
               </div>
+
+              {/* Échanges Gmail avec les contacts (candidature existante) */}
+              {candidatureInitiale && (
+                <div className="min-w-0 pb-2 sm:col-span-2">
+                  <EchangesGmail
+                    key={candidatureInitiale.id}
+                    candidatureId={candidatureInitiale.id}
+                  />
+                </div>
+              )}
             </div>
           </div>
 

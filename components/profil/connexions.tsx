@@ -1,0 +1,184 @@
+// =========================================================================
+// Section « Connexions » de la page Profil (Gmail, en lecture seule)
+// -------------------------------------------------------------------------
+// « Connecter » est un vrai formulaire POST : le serveur répond par une
+// redirection vers la page d'accord de Google.
+// =========================================================================
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2, Mail, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import type { RetourGmail, StatutGmail } from "@/lib/gmail/types";
+
+type Message = { ton: "succes" | "erreur"; texte: string };
+
+// Message affiché au retour de Google.
+const MESSAGES_RETOUR: Record<RetourGmail, Message> = {
+  ok: { ton: "succes", texte: "Gmail est connecté." },
+  refuse: {
+    ton: "erreur",
+    texte:
+      "Gmail n'a pas été connecté : l'accès en lecture n'a pas été accordé.",
+  },
+  lien_expire: {
+    ton: "erreur",
+    texte: "La demande de connexion n'est plus valable. Recommencez.",
+  },
+  erreur: {
+    ton: "erreur",
+    texte: "La connexion à Gmail a échoué. Réessayez dans un instant.",
+  },
+};
+
+async function lireStatut(): Promise<StatutGmail> {
+  const reponse = await fetch("/api/gmail/statut", { cache: "no-store" });
+  if (!reponse.ok) throw new Error(`Statut Gmail : ${reponse.status}`);
+  return reponse.json();
+}
+
+export function Connexions({ retour }: { retour: string | null }) {
+  const [statut, setStatut] = useState<StatutGmail | null>(null);
+  const [echec, setEchec] = useState(false);
+  const [tentative, setTentative] = useState(0);
+  const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
+  const [message, setMessage] = useState<Message | null>(() =>
+    retour && Object.hasOwn(MESSAGES_RETOUR, retour)
+      ? MESSAGES_RETOUR[retour as RetourGmail]
+      : null,
+  );
+
+  // Retire « ?gmail=… » de l'adresse : le message ne doit pas réapparaître si
+  // l'on recharge la page.
+  useEffect(() => {
+    if (retour) window.history.replaceState(null, "", "/profil");
+  }, [retour]);
+
+  useEffect(() => {
+    let annule = false;
+    lireStatut().then(
+      (s) => !annule && setStatut(s),
+      () => !annule && setEchec(true),
+    );
+    return () => {
+      annule = true;
+    };
+  }, [tentative]);
+
+  function reessayer() {
+    setEchec(false);
+    setTentative((n) => n + 1);
+  }
+
+  async function deconnecter() {
+    setMessage(null);
+    setDeconnexionEnCours(true);
+    try {
+      const reponse = await fetch("/api/gmail/deconnecter", { method: "POST" });
+      if (!reponse.ok) throw new Error();
+      const { etat } = await reponse.json();
+      setStatut({ connecte: false, email: null, expiree: false });
+      setMessage(
+        etat === "a_revoquer"
+          ? {
+              ton: "erreur",
+              texte:
+                "Gmail est déconnecté de Landed, mais l'accès n'a pas pu être révoqué chez Google. Retirez Landed depuis myaccount.google.com/permissions.",
+            }
+          : {
+              ton: "succes",
+              texte: "Gmail est déconnecté et l'accès a été révoqué.",
+            },
+      );
+    } catch {
+      setMessage({
+        ton: "erreur",
+        texte:
+          "La déconnexion a échoué : Gmail est toujours connecté. Vérifiez votre connexion et réessayez.",
+      });
+    } finally {
+      setDeconnexionEnCours(false);
+    }
+  }
+
+  return (
+    <section className="mt-12">
+      <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+        Connexions
+      </h2>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">
+        Retrouvez dans chaque candidature les emails échangés avec vos contacts.
+      </p>
+
+      {message && (
+        <p
+          role={message.ton === "erreur" ? "alert" : "status"}
+          className={
+            message.ton === "erreur"
+              ? "mb-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
+              : "mb-4 rounded-lg bg-success/10 px-4 py-3 text-sm text-success"
+          }
+        >
+          {message.texte}
+        </p>
+      )}
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Mail className="size-5" />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-foreground">Gmail</p>
+            <p className="mt-0.5 text-xs wrap-anywhere text-muted-foreground">
+              {echec
+                ? "L'état de la connexion n'a pas pu être chargé."
+                : !statut
+                  ? "Chargement…"
+                  : statut.connecte
+                    ? statut.email
+                    : "Lecture seule. Vos emails ne sont jamais enregistrés dans Landed."}
+            </p>
+            {statut?.expiree && (
+              <p className="mt-1 text-xs text-danger">
+                L&apos;accès a expiré : reconnectez Gmail.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {echec && (
+              <Button variant="outline" size="sm" onClick={reessayer}>
+                <RefreshCw className="size-4" />
+                Réessayer
+              </Button>
+            )}
+            {statut && (!statut.connecte || statut.expiree) && (
+              <form method="post" action="/api/gmail/connecter">
+                <Button type="submit" size="sm">
+                  {statut.expiree ? "Reconnecter Gmail" : "Connecter Gmail"}
+                </Button>
+              </form>
+            )}
+            {statut?.connecte && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={deconnecter}
+                disabled={deconnexionEnCours}
+              >
+                {deconnexionEnCours && (
+                  <Loader2 className="size-4 animate-spin" />
+                )}
+                Déconnecter
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+    </section>
+  );
+}
