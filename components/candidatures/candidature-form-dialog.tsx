@@ -43,7 +43,7 @@ import {
 } from "@/lib/candidatures/types";
 import { useDossiers } from "@/lib/dossiers/store";
 import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
-import type { Cv } from "@/lib/cvs/types";
+import { trouverCvPrincipal, type Cv } from "@/lib/cvs/types";
 
 // Valeur sentinelle pour l'option « Non classé » (le composant Select de
 // Radix interdit la valeur "" ; on utilise une chaîne réservée).
@@ -148,6 +148,12 @@ export function CandidatureFormDialog({
   // l'option choisie (chaîne, avec la sentinelle VALEUR_SANS_CV pour « Aucun »)
   // et un indicateur le temps de générer le lien de téléchargement.
   const [cvs, setCvs] = useState<Cv[]>([]);
+  // Où en est le chargement de cette liste (« echec » ≠ « aucun CV »), et
+  // compteur augmenté par « Réessayer » pour le relancer.
+  const [etatCvs, setEtatCvs] = useState<"chargement" | "pret" | "echec">(
+    "chargement",
+  );
+  const [tentativeCvs, setTentativeCvs] = useState(0);
   const [cvSelectionne, setCvSelectionne] = useState<string>(VALEUR_SANS_CV);
   const [lienCvEnCours, setLienCvEnCours] = useState(false);
 
@@ -173,6 +179,7 @@ export function CandidatureFormDialog({
       }
       setErreurs({});
       setErreurAction(null);
+      setEtatCvs("chargement");
       // On remet aussi l'état de la création de dossier à zéro.
       setCreationDossierOuverte(false);
       setNouveauDossierNom("");
@@ -180,7 +187,7 @@ export function CandidatureFormDialog({
   }, [open, candidatureInitiale]);
 
   // Charge la liste des CV de l'utilisateur à chaque ouverture du formulaire.
-  // Pour une NOUVELLE candidature, on présélectionne le CV principal (is_primary)
+  // Pour une NOUVELLE candidature, on présélectionne le CV principal
   // s'il existe. En modification, on garde le CV déjà associé (réglé ci-dessus).
   useEffect(() => {
     if (!open) return;
@@ -190,19 +197,29 @@ export function CandidatureFormDialog({
         const liste = await listerCvs();
         if (annule) return;
         setCvs(liste);
+        setEtatCvs("pret");
         if (!candidatureInitiale) {
-          const principal = liste.find((cv) => cv.isPrimary);
+          const principal = trouverCvPrincipal(liste);
           setCvSelectionne(principal ? principal.id : VALEUR_SANS_CV);
         }
       } catch (e) {
         console.error("Échec du chargement des CV :", e);
+        if (annule) return;
+        setCvs([]);
+        setEtatCvs("echec");
       }
     })();
     // Si le formulaire se referme avant la fin du chargement, on ignore le résultat.
     return () => {
       annule = true;
     };
-  }, [open, candidatureInitiale]);
+  }, [open, candidatureInitiale, tentativeCvs]);
+
+  // Bouton « Réessayer » du menu « CV utilisé ».
+  function rechargerCvs() {
+    setEtatCvs("chargement");
+    setTentativeCvs((n) => n + 1);
+  }
 
   // Télécharge le CV actuellement sélectionné, via un lien signé temporaire
   // (le bucket « cv » est privé). Le fichier garde son nom d'origine.
@@ -758,7 +775,20 @@ export function CandidatureFormDialog({
                   choisi : petit lien « Télécharger » (lien signé temporaire). */}
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <Label>CV utilisé</Label>
-                {cvs.length === 0 ? (
+                {etatCvs === "echec" ? (
+                  <p className="text-sm text-danger">
+                    Vos CV n&apos;ont pas pu être chargés.{" "}
+                    <button
+                      type="button"
+                      onClick={rechargerCvs}
+                      className="font-medium underline"
+                    >
+                      Réessayer
+                    </button>
+                  </p>
+                ) : etatCvs === "chargement" && cvs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Chargement…</p>
+                ) : cvs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     Aucun CV —{" "}
                     <Link

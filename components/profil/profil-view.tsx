@@ -49,7 +49,7 @@ import {
   uploaderCv,
   validerFichier,
 } from "@/lib/cvs/db";
-import { ACCEPT_FICHIER, type Cv } from "@/lib/cvs/types";
+import { ACCEPT_FICHIER, trouverCvPrincipal, type Cv } from "@/lib/cvs/types";
 
 // --- Petits utilitaires d'affichage ---------------------------------------
 
@@ -78,6 +78,9 @@ export function ProfilView() {
   const [cvs, setCvs] = useState<Cv[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string>("");
+  // Faux tant que la liste n'a jamais pu être chargée : on ne propose alors pas
+  // la zone d'envoi, qui laisserait croire qu'il n'y a aucun CV.
+  const [listeChargee, setListeChargee] = useState(false);
 
   // Envoi en cours (désactive les boutons et affiche un indicateur).
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
@@ -104,16 +107,26 @@ export function ProfilView() {
   async function charger() {
     try {
       setCvs(await listerCvs());
+      setListeChargee(true);
     } catch (e) {
       console.error("Échec du chargement des CV :", e);
-      setErreur("Impossible de charger vos CV. Réessayez plus tard.");
+      setErreur(
+        "Vos CV n'ont pas pu être chargés. Ils ne sont pas perdus : vérifiez votre connexion, puis réessayez.",
+      );
     } finally {
       setChargement(false);
     }
   }
 
+  // Bouton « Réessayer » après un chargement en échec.
+  function reessayer() {
+    setErreur("");
+    setChargement(true);
+    charger();
+  }
+
   // CV principal (« Mon CV ») et autres versions.
-  const cvPrincipal = cvs.find((c) => c.isPrimary) ?? null;
+  const cvPrincipal = trouverCvPrincipal(cvs);
   const autresVersions = cvs.filter((c) => c.id !== cvPrincipal?.id);
 
   // Cœur de l'envoi : valide le fichier puis l'envoie.
@@ -143,6 +156,9 @@ export function ProfilView() {
           await supprimerCv(options.remplace);
         } catch (e) {
           console.error("Échec de la suppression de l'ancien CV :", e);
+          setErreur(
+            "Le nouveau CV est en place, mais l'ancien n'a pas pu être supprimé. Il reste dans « Autres versions ».",
+          );
         }
       }
 
@@ -224,6 +240,11 @@ export function ProfilView() {
             Chargement…
           </p>
         </Card>
+      ) : !listeChargee ? (
+        <Button variant="outline" onClick={reessayer}>
+          <RefreshCw className="size-4" />
+          Réessayer
+        </Button>
       ) : (
         <div className="flex flex-col gap-6">
           {/* ----- Bloc principal : « Mon CV » -------------------------- */}
@@ -376,7 +397,7 @@ export function ProfilView() {
       )}
 
       {/* Indication discrète sur les contraintes d'envoi */}
-      {!chargement && (
+      {listeChargee && (
         <p className="mt-6 text-xs text-muted-foreground">
           Formats acceptés : PDF, DOC, DOCX. Taille maximale : 5 Mo.
         </p>

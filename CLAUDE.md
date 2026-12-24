@@ -453,12 +453,25 @@ ajouté. Cliquer dessus ouvre la candidature.
 6. **Petit écran** : dans le formulaire, seule la zone de champs rétrécit et
    défile ; le message et les boutons restent visibles.
 
-**À corriger (bug connu) : CV principal.** Dans `lib/cvs/db.ts`, `uploaderCv` et
-`definirCvPrincipal` retirent le statut « principal » de l'ancien CV AVANT de
-l'attribuer au nouveau. Si la seconde étape échoue, plus aucun CV n'est
-principal, et `components/profil/profil-view.tsx` n'affiche alors que la zone
-d'envoi : les CV semblent avoir disparu alors qu'ils existent toujours. Pistes :
-afficher les CV même sans principal, et rétablir l'ancien en cas d'échec.
+**CV principal et chargement des CV (bugs corrigés).** Aucun SQL. Réalisé :
+
+1. **Toujours un CV principal à l'écran** → `trouverCvPrincipal` dans
+   `lib/cvs/types.ts` : le CV marqué « principal », sinon le plus récent.
+   Utilisé par Profil et par le formulaire. Avant, supprimer le principal
+   faisait disparaître les autres versions de Profil.
+2. **Ordre des étapes** → `lib/cvs/db.ts` : on marque TOUJOURS le nouveau
+   principal AVANT de retirer ce statut aux autres (envoi et changement). En cas
+   de panne, il peut y en avoir deux un moment, jamais zéro.
+3. **Chargement en échec ≠ aucun CV** → Profil (`listeChargee`) et formulaire
+   (`etatCvs`) affichent un message et « Réessayer », jamais « Aucun CV » ni la
+   zone d'envoi.
+4. **« Remplacer »** : message si le nouveau CV est en place mais que l'ancien
+   n'a pas pu être supprimé.
+
+**À améliorer : prévenir quand le CV est utilisé par des candidatures.**
+« Remplacer » (Profil) supprime l'ancien CV : les candidatures qui l'utilisaient
+repassent à « Aucun » (`ON DELETE SET NULL`), sans avertissement. Ne pas traiter
+sans demande explicite.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.

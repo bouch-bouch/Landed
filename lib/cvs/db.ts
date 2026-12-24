@@ -109,8 +109,7 @@ export async function listerCvs(): Promise<Cv[]> {
 // 1. Construit un chemin unique « {user_id}/{uuid}.{extension} ».
 // 2. Envoie le fichier dans le bucket privé.
 // 3. Insère la ligne décrivant le CV.
-// Si « principal » est vrai, les autres CV de l'utilisateur perdent leur
-// statut « principal » (il ne peut y en avoir qu'un).
+// 4. Si « principal » est vrai, retire ensuite ce statut aux autres CV.
 //
 // Sécurité : si l'insertion en base échoue après l'envoi du fichier, on tente
 // de supprimer le fichier pour ne pas laisser de fichier « orphelin ».
@@ -135,23 +134,6 @@ export async function uploaderCv(
     });
   if (erreurUpload) throw erreurUpload;
 
-  // Si ce CV doit devenir le principal, on retire d'abord le statut
-  // « principal » des autres CV de l'utilisateur.
-  if (principal) {
-    const { error: erreurReset } = await supabase
-      .from(TABLE)
-      .update({ is_primary: false })
-      .eq("user_id", userId)
-      .eq("is_primary", true);
-    // Une erreur ici n'est pas bloquante pour l'envoi, mais on la signale.
-    if (erreurReset) {
-      console.error(
-        "Impossible de réinitialiser l'ancien CV principal :",
-        erreurReset,
-      );
-    }
-  }
-
   // 3) Enregistrement de la ligne décrivant le CV.
   const { data, error: erreurInsert } = await supabase
     .from(TABLE)
@@ -170,6 +152,17 @@ export async function uploaderCv(
   if (erreurInsert) {
     await supabase.storage.from(BUCKET).remove([chemin]);
     throw erreurInsert;
+  }
+
+  // 4) Le nouveau CV est en place : les autres perdent le statut « principal ».
+  // Un échec ici n'est pas bloquant : deux CV restent marqués « principal » et
+  // le plus récent, donc le nouveau, est affiché comme tel.
+  if (principal) {
+    try {
+      await retirerPrincipalAuxAutres(userId, data.id);
+    } catch (e) {
+      console.error("Impossible de réinitialiser l'ancien CV principal :", e);
+    }
   }
 
   return ligneVersCv(data as LigneBdd);
@@ -207,24 +200,37 @@ export async function supprimerCv(cv: Cv): Promise<void> {
   if (erreurLigne) throw erreurLigne;
 }
 
-// --- Définir un CV comme principal ----------------------------------------
-// Retire le statut « principal » de tous les CV de l'utilisateur, puis
-// l'attribue à celui demandé. (Utilisé par le lien discret « Définir comme
-// CV principal » sur les versions secondaires.)
+// --- CV principal ----------------------------------------------------------
+// Règle : on marque TOUJOURS le nouveau principal AVANT de retirer ce statut
+// aux autres. Si la seconde étape échoue, il y a brièvement deux principaux,
+// jamais zéro.
+
+// Retire le statut « principal » à tous les CV de l'utilisateur, sauf un.
+async function retirerPrincipalAuxAutres(
+  userId: string,
+  idConserve: string,
+): Promise<void> {
+  const supabase = creerClientNavigateur();
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ is_primary: false })
+    .eq("user_id", userId)
+    .eq("is_primary", true)
+    .neq("id", idConserve);
+  if (error) throw error;
+}
+
+// Définit un CV comme principal. (Utilisé par le lien discret « Définir comme
+// principal » sur les versions secondaires.)
 export async function definirCvPrincipal(id: string): Promise<void> {
   const supabase = creerClientNavigateur();
   const userId = await idUtilisateurConnecte();
 
-  const { error: erreurReset } = await supabase
-    .from(TABLE)
-    .update({ is_primary: false })
-    .eq("user_id", userId)
-    .eq("is_primary", true);
-  if (erreurReset) throw erreurReset;
-
-  const { error: erreurSet } = await supabase
+  const { error } = await supabase
     .from(TABLE)
     .update({ is_primary: true })
     .eq("id", id);
-  if (erreurSet) throw erreurSet;
+  if (error) throw error;
+
+  await retirerPrincipalAuxAutres(userId, id);
 }

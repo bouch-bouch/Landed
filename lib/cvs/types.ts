@@ -20,6 +20,14 @@ export type Cv = {
   createdAt: string; // Date de création (ISO)
 };
 
+// CV à présenter comme principal : celui marqué « principal », sinon le plus
+// récent (la liste est triée ainsi, cf. listerCvs). Tant qu'il existe au moins
+// un CV, il y en a donc toujours un — par exemple après avoir supprimé le
+// principal.
+export function trouverCvPrincipal(cvs: Cv[]): Cv | null {
+  return cvs.find((cv) => cv.isPrimary) ?? cvs[0] ?? null;
+}
+
 // --- Contraintes d'upload -------------------------------------------------
 
 // Taille maximale autorisée : 5 Mo.
