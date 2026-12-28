@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { navItems } from "@/lib/navigation";
+import { useTelephone } from "@/lib/ecran";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,19 @@ export function Sidebar({ email }: { email: string }) {
   const { recharger: rechargerCandidatures } = useCandidatures();
 
   // Menu ouvert ou non (téléphone uniquement).
+  const telephone = useTelephone();
   const [menuOuvert, setMenuOuvert] = useState(false);
+
+  // Le menu se ferme si l'on change de page (bouton « retour » compris) ou si
+  // l'écran devient large (téléphone tourné) : il resterait sinon ouvert mais
+  // invisible, et bloquerait toute la page.
+  const adresse = `${pathname}?${searchParams}`;
+  const [adresseVue, setAdresseVue] = useState(adresse);
+  if (adresse !== adresseVue) {
+    setAdresseVue(adresse);
+    setMenuOuvert(false);
+  }
+  if (menuOuvert && !telephone) setMenuOuvert(false);
 
   // États locaux pour la création et l'édition de dossiers.
   const [creationOuverte, setCreationOuverte] = useState(false);
@@ -221,7 +234,9 @@ export function Sidebar({ email }: { email: string }) {
       </nav>
 
       {/* Section « Dossiers » -------------------------------------------- */}
-      <div className="mt-6 flex min-h-0 flex-1 flex-col px-3">
+      {/* « max-md:min-h-40 » : la liste garde sa place sur un téléphone tenu à
+          l'horizontale (c'est alors tout le menu qui défile). */}
+      <div className="mt-6 flex min-h-0 flex-1 flex-col px-3 max-md:min-h-40">
         {/* En-tête de la section + bouton « + Nouveau dossier »
             (en mode création, le bouton se transforme en mini-champ) */}
         <div className="mb-2 flex items-center justify-between px-3">
@@ -365,9 +380,9 @@ export function Sidebar({ email }: { email: string }) {
 
                     {/* Menu « … » discret, visible au survol de la ligne
                         (toujours visible quand le menu est ouvert) */}
-                    {/* « modal={false} » : sinon, au doigt, ouvrir ce menu
-                        fermait aussitôt celui de gauche. */}
-                    <DropdownMenu modal={false}>
+                    {/* Téléphone : « modal » désactivé, sinon ouvrir ce menu au
+                        doigt fermait aussitôt celui de gauche. */}
+                    <DropdownMenu modal={!telephone}>
                       <DropdownMenuTrigger asChild>
                         <Button
                           type="button"
@@ -431,7 +446,10 @@ export function Sidebar({ email }: { email: string }) {
     <>
       {/* Téléphone : barre en haut de l'écran, avec un menu qui s'ouvre à gauche */}
       <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 md:hidden">
-        <Dialog.Root open={menuOuvert} onOpenChange={setMenuOuvert}>
+        <Dialog.Root
+          open={menuOuvert && telephone}
+          onOpenChange={setMenuOuvert}
+        >
           <Dialog.Trigger asChild>
             <Button variant="ghost" size="icon" aria-label="Ouvrir le menu">
               <Menu className="size-5" />
@@ -448,12 +466,16 @@ export function Sidebar({ email }: { email: string }) {
             <Dialog.Content
               aria-describedby={undefined}
               onInteractOutside={(e) => e.preventDefault()}
+              // Échap annule d'abord la saisie d'un nom de dossier.
+              onEscapeKeyDown={(e) => {
+                if (creationOuverte || editionId) e.preventDefault();
+              }}
               // Un lien touché ferme le menu.
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest("a"))
                   setMenuOuvert(false);
               }}
-              className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-sidebar shadow-lg outline-none duration-150 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left md:hidden"
+              className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-sidebar shadow-lg outline-none duration-150 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left md:hidden"
             >
               <Dialog.Title className="sr-only">Menu</Dialog.Title>
               {contenu}

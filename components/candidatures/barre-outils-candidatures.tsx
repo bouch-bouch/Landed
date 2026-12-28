@@ -115,7 +115,7 @@ export function BarreOutilsCandidatures({
             type="button"
             onClick={() => onRechercheChange("")}
             aria-label="Effacer la recherche"
-            className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground pointer-coarse:right-0 pointer-coarse:p-3"
           >
             <X className="size-4" />
           </button>

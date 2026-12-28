@@ -89,7 +89,11 @@ export function CartesTelephone({
             </button>
 
             <div className="flex items-center justify-between pr-1.5 pb-1 pl-4">
-              <RelanceBadge candidature={candidature} aujourdhui={aujourdhui} />
+              <RelanceBadge
+                candidature={candidature}
+                aujourdhui={aujourdhui}
+                avecDate
+              />
               <div className="ml-auto flex items-center">
                 {candidature.lienOffre && (
                   <Button

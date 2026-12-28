@@ -26,9 +26,12 @@ function formaterDateCourte(date: string): string {
 export function RelanceBadge({
   candidature,
   aujourdhui,
+  avecDate = false,
 }: {
   candidature: Candidature;
   aujourdhui: string;
+  // Écrit la date d'une relance en retard, visible sinon au survol seulement.
+  avecDate?: boolean;
 }) {
   // On passe par l'état « au niveau candidature » : il renvoie « aucune » pour
   // les candidatures terminées (Accepté / Refusé / Abandonné).
@@ -47,7 +50,7 @@ export function RelanceBadge({
         className="inline-flex items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
       >
         <AlertTriangle className="size-3" />
-        En retard
+        En retard{avecDate && ` · ${dateCourte}`}
       </span>
     );
   }

@@ -127,6 +127,9 @@
   --radius: 0.625rem;
 }
 
+/* Écran très bas : téléphone à l'horizontale, ou clavier ouvert */
+@custom-variant ecran-bas (@media (max-height: 31rem));
+
 /* -------------------------------------------------------------------------
    Styles de base appliqués à toute l'application
    ------------------------------------------------------------------------- */

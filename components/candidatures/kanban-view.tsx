@@ -22,6 +22,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -49,6 +50,24 @@ const COULEUR_PAR_TON: Record<TonStatut, string> = {
   danger: "bg-danger",
 };
 
+// Au doigt, la colonne visée est celle qui se trouve sous le doigt. (Par défaut,
+// c'est celle que la carte recouvre le plus : sur un petit écran, la carte est
+// presque aussi large que l'écran et le résultat surprend.)
+const colonneSousLeDoigt: CollisionDetection = ({
+  droppableContainers,
+  droppableRects,
+  pointerCoordinates,
+}) => {
+  if (!pointerCoordinates) return [];
+  const { x } = pointerCoordinates;
+  return droppableContainers
+    .filter(({ id }) => {
+      const cadre = droppableRects.get(id);
+      return cadre && x >= cadre.left && x <= cadre.right;
+    })
+    .map(({ id }) => ({ id }));
+};
+
 type Props = {
   candidatures: Candidature[];
   pretes: boolean;
@@ -69,6 +88,8 @@ export function KanbanView({
 }: Props) {
   // Carte actuellement en cours de drag (sert au DragOverlay).
   const [carteDragee, setCarteDragee] = useState<Candidature | null>(null);
+  // Déplacement au doigt (et non à la souris) ?
+  const [auDoigt, setAuDoigt] = useState(false);
 
   // Sensor : un drag ne se déclenche qu'après 8 px de déplacement.
   // → un simple clic (sans bouger) ouvre le formulaire d'édition,
@@ -88,6 +109,7 @@ export function KanbanView({
   for (const c of candidatures) candidaturesParStatut.get(c.statut)?.push(c);
 
   function gererDebutDrag(evenement: DragStartEvent) {
+    setAuDoigt(evenement.activatorEvent.type === "touchstart");
     const id = String(evenement.active.id);
     const trouvee = candidatures.find((c) => c.id === id) ?? null;
     setCarteDragee(trouvee);
@@ -118,6 +140,12 @@ export function KanbanView({
   return (
     <DndContext
       sensors={sensors}
+      collisionDetection={auDoigt ? colonneSousLeDoigt : undefined}
+      // Près du bord, le board défile tout seul. Au doigt, l'écran est étroit :
+      // plus lentement, sinon la carte finit plusieurs colonnes trop loin.
+      autoScroll={
+        auDoigt ? { acceleration: 2, threshold: { x: 0.15, y: 0.2 } } : true
+      }
       onDragStart={gererDebutDrag}
       onDragEnd={gererFinDrag}
       onDragCancel={() => setCarteDragee(null)}
@@ -293,7 +321,7 @@ function Carte({
   return (
     <div
       className={cn(
-        "group relative cursor-grab rounded-md border border-border bg-card p-3 pl-4 shadow-sm transition-all",
+        "group relative cursor-grab rounded-md wrap-anywhere border border-border bg-card p-3 pl-4 shadow-sm transition-all",
         "hover:border-primary/30 hover:shadow",
         "active:cursor-grabbing",
         // Quand la carte d'origine est en cours de drag, on la « vide »

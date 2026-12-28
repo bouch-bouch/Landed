@@ -9,7 +9,7 @@
 //   - zone publique   (dossier « (auth) ») : pages de connexion/inscription.
 // =========================================================================
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -33,6 +33,10 @@ export const metadata: Metadata = {
   description:
     "Application personnelle de suivi de candidatures (stages, alternances, CDI).",
 };
+
+// Téléphone : quand le clavier s'ouvre, la page se réduit au lieu d'être
+// recouverte (pris en compte par Chrome et Firefox sur Android).
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export default function RootLayout({
   children,

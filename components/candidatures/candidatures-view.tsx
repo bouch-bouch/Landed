@@ -350,7 +350,7 @@ export function CandidaturesView() {
         title={titre}
         description={chargementEchoue ? undefined : description}
         action={
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <VueToggle vueActuelle={vueParam} hrefVers={lienVers} />
             <Button onClick={ouvrirAjout}>
               <Plus className="size-4" />
@@ -372,21 +372,24 @@ export function CandidaturesView() {
         </p>
       )}
 
-      {/* Échec d'une action (suppression, glisser-déposer) */}
+      {/* Échec d'une action (suppression, glisser-déposer). Reste en haut de
+          l'écran quand on a défilé : le message serait sinon invisible. */}
       {erreurAction && (
         <div
           role="alert"
-          className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
+          className="sticky top-16 z-30 mb-4 rounded-lg bg-card shadow-sm md:top-4"
         >
-          {erreurAction}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Fermer le message"
-            onClick={() => setErreurAction(null)}
-          >
-            <X className="size-4" />
-          </Button>
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
+            {erreurAction}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Fermer le message"
+              onClick={() => setErreurAction(null)}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
         </div>
       )}
 
@@ -409,9 +412,10 @@ export function CandidaturesView() {
       )}
 
       {/* Barre de sélection : visible uniquement en vue Tableau et si au
-          moins une ligne est cochée. */}
+          moins une ligne est cochée. Pas sur téléphone, où les cartes ne
+          montrent pas ce qui est coché. */}
       {vueParam === "tableau" && nombreSelectionne > 0 && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-accent/40 px-4 py-2.5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-accent/40 max-md:hidden px-4 py-2.5">
           <span className="text-sm text-foreground">
             <span className="font-medium">
               {libelleCandidatures(nombreSelectionne)}
@@ -581,7 +585,7 @@ function BoutonVue({
     <Link
       href={href}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm transition-colors pointer-coarse:py-2",
+        "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm transition-colors sm:px-2.5 pointer-coarse:py-2",
         actif
           ? "bg-primary text-primary-foreground"
           : "text-foreground/70 hover:bg-muted hover:text-foreground",

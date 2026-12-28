@@ -617,10 +617,13 @@ ne débordent plus (noms longs coupés). Page : un tableau large défile dans so
    des cartes. **Toute information ajoutée au tableau doit l'être aussi ici.** Pas de
    sélection multiple sur téléphone.
 3. **Kanban** : un geste rapide fait défiler, un appui long (250 ms) prend la carte.
+   Au doigt, elle va dans la colonne située sous le doigt et le board défile lentement.
 4. **Taille tactile** : boutons et champs d'au moins 40 px sur écran tactile
    (`app/globals.css`, `pointer: coarse`).
 5. **`useTelephone()`** (`lib/ecran.ts`) : seulement quand l'affichage change
-   vraiment ; sinon, classes `md:`.
+   vraiment ; sinon, classes `md:`. Écran très bas (paysage, clavier) : `ecran-bas:`.
+6. **Formulaire** (ordinateur aussi) : cliquer à côté ne le ferme plus, car ce geste
+   sert à refermer un menu déroulant et faisait perdre la saisie.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.

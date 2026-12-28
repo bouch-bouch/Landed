@@ -387,7 +387,10 @@ export function CandidatureFormDialog({
       }}
     >
       <DialogContent
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl ecran-bas:overflow-y-auto"
+        // Cliquer à côté ne ferme pas le formulaire : c'est aussi le geste qui
+        // referme un menu déroulant, et la saisie était perdue.
+        onInteractOutside={(e) => e.preventDefault()}
         // Écran tactile : pas de curseur dans le premier champ, sinon le clavier
         // recouvre la candidature dès l'ouverture.
         onOpenAutoFocus={(e) => {
@@ -417,9 +420,14 @@ export function CandidatureFormDialog({
         {/* Le formulaire défile si l'écran est petit (beaucoup de champs). La
             zone de champs rétrécit au besoin (« min-h-0 ») : le message d'échec
             et les boutons restent toujours visibles. « relative » : retient les
-            éléments invisibles des menus, qui décalaient sinon la fenêtre. */}
-        <form onSubmit={soumettre} className="flex min-h-0 flex-col">
-          <div className="relative min-h-0 overflow-y-auto px-6 py-2 sm:max-h-[60vh]">
+            éléments invisibles des menus, qui décalaient sinon la fenêtre.
+            « ecran-bas » : s'il reste trop peu de hauteur (téléphone à
+            l'horizontale, clavier ouvert), c'est toute la fenêtre qui défile. */}
+        <form
+          onSubmit={soumettre}
+          className="flex min-h-0 flex-col ecran-bas:shrink-0"
+        >
+          <div className="relative min-h-0 overflow-y-auto px-6 py-2 sm:max-h-[60vh] ecran-bas:max-h-none ecran-bas:shrink-0 ecran-bas:overflow-visible">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Entreprise (obligatoire) */}
               <div className="flex flex-col gap-1.5">
