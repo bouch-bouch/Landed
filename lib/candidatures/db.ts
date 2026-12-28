@@ -32,7 +32,7 @@ const STATUTS_VALIDES = new Set<string>(STATUTS);
 // disparaissent de l'affichage ou tombent dans une colonne Kanban inconnue.
 //
 // L'ancienne valeur reste en base jusqu'au prochain changement de statut.
-function remapperStatut(brut: string): Statut {
+export function remapperStatut(brut: string): Statut {
   // Les 4 anciens statuts d'entretien → unique « Entretien ».
   if (
     brut === "Entretien RH" ||

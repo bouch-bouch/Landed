@@ -661,6 +661,35 @@ ne débordent plus (noms longs coupés). Page : un tableau large défile dans so
    relances partent quand même.
 8. **`useFormulaireCandidature`** : formulaire partagé par Candidatures et Agenda.
 
+**Connecter son IA (Claude, ChatGPT…).** L'IA de l'étudiant lit et complète ses
+candidatures ; Landed lui donne le mode d'emploi. Réalisé :
+
+1. **SQL séparé** (à exécuter à la main) → `supabase/migration_ia.sql` : tables
+   `ia_liens` (un lien par utilisateur, empreinte SHA-256 seulement) et `ia_journal`
+   (ce que l'IA a fait, 90 jours). Serveur uniquement, comme `gmail_connexions`.
+2. **Porte d'entrée** → `app/api/mcp/[jeton]/route.ts` (protocole MCP, paquet officiel
+   `@modelcontextprotocol/server`). Sans session : adresse exacte vérifiée dans
+   `middleware.ts`, jeton de 64 caractères. Lien inconnu : 404, jamais 401 (l'IA
+   chercherait une page de connexion).
+3. **Actions possibles** → `lib/ia/serveur.ts` et `lib/ia/donnees.ts` : lire, ajouter,
+   modifier, entretiens. En lecture seule, les actions d'écriture ne sont pas annoncées.
+4. **Consignes** → `lib/ia/consignes.ts` (public, donc rien de secret). L'essentiel tient
+   dans les 512 premiers caractères, seuls garantis par ChatGPT.
+5. **Écran** → `components/profil/connexion-ia.tsx` (`/api/ia/lien`). Masqué si le SQL n'a
+   pas été exécuté. Le lien n'est montré qu'une fois.
+6. **ChatGPT** : l'écriture y est réservée aux comptes d'entreprise et d'école (déc. 2026).
+   Pour les autres, `lib/ia/texte-a-copier.ts` fait préparer un tableau à importer ; ses
+   titres de colonnes doivent rester ceux que l'import reconnaît.
+
+**Règles :** aucune suppression par une IA ; les notes sont complétées, jamais remplacées ;
+chaque requête filtre sur `user_id` (la clé service role ignore la RLS) ; aucune donnée
+issue de la connexion Gmail de Landed n'est transmise à une IA. **Un champ ajouté à une
+candidature doit l'être aussi dans `lib/ia/`.**
+
+> Étape suivante possible : « Se connecter avec Landed » (OAuth de Supabase, encore en
+> bêta), nécessaire pour être publié dans les catalogues de Claude et de ChatGPT. Touche à
+> l'authentification : décision d'Alexandre.
+
 **Partie « Offres » : abandonnée** (décision d'Alexandre : partager une offre, c'est
 ajouter des concurrents). Ne pas la reproposer.
 

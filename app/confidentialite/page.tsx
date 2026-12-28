@@ -70,6 +70,12 @@ export default function ConfidentialitePage() {
             <strong>Votre connexion Gmail</strong>, si vous l&apos;activez : voir
             ci-dessous.
           </li>
+          <li>
+            <strong>Le lien de votre IA</strong>, si vous le créez : une empreinte
+            qui ne permet pas de le retrouver, l&apos;accès que vous avez choisi, la
+            date de dernière utilisation et, pendant 90 jours, l&apos;historique de
+            ce que l&apos;IA a ajouté ou modifié.
+          </li>
         </Liste>
         <p>
           Ces données servent uniquement à faire fonctionner Landed. Chaque
@@ -170,6 +176,43 @@ export default function ConfidentialitePage() {
           notes. Toute personne qui possède ce lien peut voir ces informations :
           gardez-le pour vous. Vous pouvez le désactiver à tout moment dans la même
           page ; il cesse aussitôt de fonctionner.
+        </p>
+      </Rubrique>
+
+      <Rubrique titre="Votre IA (Claude, ChatGPT…)">
+        <p>
+          Dans votre Profil, vous pouvez créer un lien pour brancher votre propre
+          IA à Landed. C&apos;est facultatif : sans ce lien, aucune IA n&apos;accède
+          à vos données, et Landed n&apos;en utilise aucune.
+        </p>
+        <Liste>
+          <li>
+            <strong>Ce que l&apos;IA peut lire</strong> : vos candidatures en entier
+            (contacts, rémunération et notes compris), vos dossiers et vos
+            entretiens, notes de préparation comprises. Jamais vos CV, votre adresse
+            email de compte ni votre connexion Gmail.
+          </li>
+          <li>
+            <strong>Ce qu&apos;elle peut faire</strong> : si vous choisissez « Lire
+            et compléter », ajouter et modifier des candidatures et des entretiens.
+            Elle ne peut rien supprimer.
+          </li>
+          <li>
+            <strong>Où vont ces données</strong> : ce que l&apos;IA lit dans Landed
+            est transmis à l&apos;entreprise qui la fournit (par exemple Anthropic
+            pour Claude ou OpenAI pour ChatGPT), selon les règles de votre compte
+            chez elle.
+          </li>
+          <li>
+            <strong>Vos emails et vos fichiers</strong> : si vous demandez à votre IA
+            de les parcourir, elle le fait avec ses propres accès, sans passer par
+            Landed. Landed reçoit seulement ce qu&apos;elle y enregistre.
+          </li>
+        </Liste>
+        <p>
+          Toute personne qui possède ce lien dispose du même accès : gardez-le pour
+          vous. Vous pouvez le désactiver à tout moment dans{" "}
+          <strong>Profil → Votre IA</strong> ; il cesse aussitôt de fonctionner.
         </p>
       </Rubrique>
 

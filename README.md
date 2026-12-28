@@ -137,6 +137,16 @@ Tant que l'application Google est en mode « Testing », l'accès expire au bout
 Une fois publiée sans validation par Google, elle affiche un avertissement et reste
 limitée à 100 utilisateurs au total.
 
+### Connecter son IA (Claude, ChatGPT…)
+
+Rien à configurer : la section **Votre IA** du Profil apparaît dès que la base est à jour
+(`supabase/migration_ia.sql`, déjà inclus dans une installation neuve). Chacun y crée un
+lien personnel à coller dans son IA, qui peut alors lire et, si on l'autorise, compléter
+ses candidatures. Elle ne peut rien supprimer. L'IA doit pouvoir joindre le site : cela ne
+fonctionne donc pas avec `localhost`.
+
+Les consignes envoyées à l'IA sont dans [`lib/ia/consignes.ts`](lib/ia/consignes.ts).
+
 ## Comprendre le code
 
 Le code est commenté en français.

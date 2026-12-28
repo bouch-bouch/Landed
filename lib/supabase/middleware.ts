@@ -22,6 +22,13 @@ const PAGE_CONFIDENTIALITE = "/confidentialite";
 // vérifié par la route elle-même.
 const FICHIER_AGENDA = /^\/api\/agenda\/[0-9a-f]{64}\.ics$/;
 
+// Porte d'entrée d'une IA connectée : même principe, l'adresse contient un jeton
+// secret que la route vérifie. « /.well-known/ » : adresses standard qu'une IA
+// consulte avant de se connecter ; Landed n'y publie rien, elle doit donc recevoir
+// « introuvable » et non la page de connexion.
+const ACCES_IA = /^\/api\/mcp\/[0-9a-f]{64}$/;
+const DECOUVERTE = "/.well-known/";
+
 export async function gererSession(request: NextRequest) {
   // Routes « techniques » appelées par des machines (tâches planifiées Vercel),
   // pas par un utilisateur connecté : on les laisse passer sans vérifier de
@@ -35,7 +42,9 @@ export async function gererSession(request: NextRequest) {
   // Adresse EXACTE uniquement : « /confidentialite-autre » reste protégée.
   if (
     request.nextUrl.pathname === PAGE_CONFIDENTIALITE ||
-    FICHIER_AGENDA.test(request.nextUrl.pathname)
+    FICHIER_AGENDA.test(request.nextUrl.pathname) ||
+    ACCES_IA.test(request.nextUrl.pathname) ||
+    request.nextUrl.pathname.startsWith(DECOUVERTE)
   ) {
     return NextResponse.next({ request });
   }
