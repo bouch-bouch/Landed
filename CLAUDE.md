@@ -11,13 +11,13 @@ L'objectif : centraliser ses candidatures, leur statut et les prochaines actions
 
 ## Travailler avec moi (important)
 
-- Je suis **quasi non-technique**. Explique chaque étape **simplement**, sans jargon inutile.
+- Explique chaque étape **simplement**, en français, sans jargon inutile.
 - **Ne fais jamais d'action destructive sans me demander d'abord** (suppression de fichiers,
   réécriture massive, commandes risquées, `git reset --hard`, force push, etc.).
 - En cas de doute, propose et attends ma validation.
 
 ## Mode de collaboration (à respecter à chaque session)
-- Alexandre est non-technique : il ne lit pas le code. Explique simplement, en français, sans jargon inutile.
+- Présente les changements par leur effet pour l'utilisateur, pas par le détail du code.
 - Workflow : les décisions de design/architecture sont validées en amont ; Alexandre te transmet ensuite des prompts ciblés. Concentre-toi sur la tâche demandée.
 - Ne fais JAMAIS d'action destructive (supprimer des données/fichiers, réinitialiser) sans demander confirmation d'abord.
 - Ne touche pas à l'authentification ni à la config Supabase sans demande explicite.
@@ -46,7 +46,7 @@ NEXT_PUBLIC_SUPABASE_URL=...        # URL du projet Supabase
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...   # Clé PUBLIQUE uniquement (jamais de clé secrète)
 ```
 
-Sur une nouvelle machine (ex : le Mac), il faut recréer ce `.env.local` : il n'est pas sur
+Sur une nouvelle machine, il faut recréer ce `.env.local` : il n'est pas sur
 GitHub. Modèle à remplir : `.env.example`. Base de données : `supabase/`.
 
 ## Charte graphique
@@ -435,8 +435,9 @@ ajouté. Cliquer dessus ouvre la candidature.
 
 **On n'enregistre que les champs modifiés.** Aucun SQL. `modifier` (magasin) reçoit
 seulement ce qui change : le statut pour le Kanban, `champsModifies` pour le
-formulaire (plus les champs d'un essai précédent en échec). **Ne jamais renvoyer toute la candidature** : cela effacerait ce qui a été
-changé entre-temps dans un autre onglet, ou le CV remplacé depuis Profil.
+formulaire (plus les champs d'un essai précédent en échec). **Ne jamais renvoyer toute
+la candidature** : cela effacerait ce qui a été changé entre-temps dans un autre onglet,
+ou le CV remplacé depuis Profil.
 
 **Échecs visibles (plus d'erreur silencieuse).** Aucun SQL. Réalisé :
 
@@ -618,14 +619,13 @@ Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérif
 
 ## Workflow Git (à respecter à chaque session)
 
-Je travaille sur **deux machines** : un **PC Windows** et un **Mac**.
-Pour éviter les conflits :
+Le projet est modifié depuis plusieurs machines. Pour éviter les conflits :
 
 - **Au début de chaque session : `git pull`** (récupérer les dernières modifications).
 - **À la fin de chaque session : `git commit`, puis `git push` après le feu vert explicite
   d'Alexandre** (sauvegarder et partager).
 
-Dépôt distant : `https://github.com/bouch-bouch/Landed.git` (privé).
+Dépôt distant : `https://github.com/bouch-bouch/Landed.git`.
 
 ---
 
