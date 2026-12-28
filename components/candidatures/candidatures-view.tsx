@@ -42,13 +42,13 @@ import { EchecChargement } from "@/components/candidatures/echec-chargement";
 import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
 import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
+import { useAujourdhui } from "@/lib/entretiens/store";
 import { cn } from "@/lib/utils";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
 import { useNouvellesReponses } from "@/lib/gmail/nouvelles-reponses";
 import {
   correspondRecherche,
-  dateDuJourISO,
   relanceAFaire,
   trierCandidatures,
   type ChampTri,
@@ -105,9 +105,9 @@ export function CandidaturesView() {
   const [champTri, setChampTri] = useState<ChampTri | null>(null);
   const [sensTri, setSensTri] = useState<SensTri>("asc");
 
-  // Date du jour (format "AAAA-MM-JJ"), calculée une seule fois. Sert à
-  // déterminer l'état des relances (en retard / aujourd'hui / à venir).
-  const [aujourdhui] = useState<string>(() => dateDuJourISO());
+  // Date du jour (format "AAAA-MM-JJ"). Sert à déterminer l'état des relances
+  // (en retard / aujourd'hui / à venir).
+  const aujourdhui = useAujourdhui();
 
   // Demande de suppression en masse (false = pas de demande en cours).
   const [confirmerSuppressionMultiple, setConfirmerSuppressionMultiple] =

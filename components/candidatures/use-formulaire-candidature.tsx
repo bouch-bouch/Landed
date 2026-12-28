@@ -21,7 +21,12 @@ export function useFormulaireCandidature() {
   // Champs envoyés lors d'un enregistrement en échec (voir « enregistrer »).
   const champsDejaEnvoyes = useRef(new Set<string>());
 
+  // Identifiant de la candidature à ajouter : le même à chaque essai, donc pas de
+  // doublon si une réponse se perd.
+  const nouvelId = useRef("");
+
   function ouvrirAjout() {
+    nouvelId.current = crypto.randomUUID();
     setCandidatureEnCours(null);
     setOuvert(true);
   }
@@ -35,7 +40,7 @@ export function useFormulaireCandidature() {
   // Le formulaire attend le résultat avant de se fermer. On n'enregistre que les
   // champs modifiés, plus ceux d'un éventuel essai précédent en échec.
   async function enregistrer(donnees: CandidatureSansId): Promise<void> {
-    if (!candidatureEnCours) return ajouter(donnees);
+    if (!candidatureEnCours) return ajouter(nouvelId.current, donnees);
     const champs = champsModifies(
       candidatureEnCours,
       donnees,

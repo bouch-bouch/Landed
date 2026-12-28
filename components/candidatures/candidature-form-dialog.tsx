@@ -45,6 +45,7 @@ import {
   type Statut,
 } from "@/lib/candidatures/types";
 import { dateDuJourISO } from "@/lib/candidatures/filtres";
+import { normaliserLien } from "@/lib/candidatures/lien";
 import { lireCvDeCandidature } from "@/lib/candidatures/db";
 import { useDossiers } from "@/lib/dossiers/store";
 import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
@@ -124,6 +125,7 @@ export function CandidatureFormDialog({
   const [erreurs, setErreurs] = useState<{
     entreprise?: string;
     poste?: string;
+    lienOffre?: string;
     contactEmail?: string;
     autresContacts?: Record<number, string>;
   }>({});
@@ -327,6 +329,11 @@ export function CandidatureFormDialog({
     if (!valeurs.poste.trim())
       nouvellesErreurs.poste = "Le poste est obligatoire.";
 
+    // Complète le lien de l'offre (« www.… » → « https://www.… »).
+    const lienOffre = normaliserLien(valeurs.lienOffre);
+    if (lienOffre === null)
+      nouvellesErreurs.lienOffre = "Lien invalide (ex. : https://entreprise.com/offre)";
+
     // Vérifie les emails de contact (facultatifs, mais valides si renseignés).
     const contactEmail = valeurs.contactEmail.trim();
     if (!emailValide(contactEmail))
@@ -347,9 +354,11 @@ export function CandidatureFormDialog({
         ? "entreprise"
         : nouvellesErreurs.poste
           ? "poste"
-          : nouvellesErreurs.contactEmail
-            ? "contactEmail"
-            : `contactEmail-${lignesInvalides[0]}`;
+          : nouvellesErreurs.lienOffre
+            ? "lienOffre"
+            : nouvellesErreurs.contactEmail
+              ? "contactEmail"
+              : `contactEmail-${lignesInvalides[0]}`;
       document.getElementById(premierChamp)?.focus();
       return;
     }
@@ -359,6 +368,7 @@ export function CandidatureFormDialog({
     //   - sinon → l'identifiant du dossier choisi.
     const donneesAEnregistrer: CandidatureSansId = {
       ...valeurs,
+      lienOffre: lienOffre ?? "",
       contactEmail,
       // Contacts supplémentaires : sans espaces superflus ni lignes vides.
       autresContacts: valeurs.autresContacts
@@ -631,11 +641,17 @@ export function CandidatureFormDialog({
                 <Label htmlFor="lienOffre">Lien vers l&apos;offre</Label>
                 <Input
                   id="lienOffre"
-                  type="url"
+                  // Comme pour les emails : pas de « type="url" », sinon le
+                  // navigateur affiche son propre message avant le nôtre.
+                  inputMode="url"
                   value={valeurs.lienOffre}
                   onChange={(e) => majChamp("lienOffre", e.target.value)}
+                  aria-invalid={!!erreurs.lienOffre}
                   placeholder="https://…"
                 />
+                {erreurs.lienOffre && (
+                  <p className="text-xs text-danger">{erreurs.lienOffre}</p>
+                )}
               </div>
 
               {/* Contact : nom (optionnel) */}

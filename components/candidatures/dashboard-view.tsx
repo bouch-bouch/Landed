@@ -13,7 +13,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
@@ -24,7 +24,7 @@ import { EntonnoirPipeline } from "@/components/dashboard/entonnoir-pipeline";
 import { EchecChargement } from "@/components/candidatures/echec-chargement";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
-import { dateDuJourISO } from "@/lib/candidatures/filtres";
+import { useAujourdhui } from "@/lib/entretiens/store";
 import { calculerStats } from "@/lib/candidatures/stats";
 
 export function DashboardView() {
@@ -35,8 +35,8 @@ export function DashboardView() {
   const searchParams = useSearchParams();
   const dossierParam = searchParams?.get("dossier") ?? null;
 
-  // Date du jour (pour les relances), calculée une seule fois.
-  const [aujourdhui] = useState<string>(() => dateDuJourISO());
+  // Date du jour (pour les relances).
+  const aujourdhui = useAujourdhui();
 
   // Candidatures du périmètre courant (filtre dossier).
   const candidaturesPerimetre = useMemo(() => {
