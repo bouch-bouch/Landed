@@ -24,6 +24,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
+import { traduireErreur } from "@/lib/auth/erreurs";
 import { creerClientNavigateur } from "@/lib/supabase/client";
 
 type Mode = "connexion" | "inscription";
@@ -119,7 +120,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="motDePasse">Mot de passe</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="motDePasse">Mot de passe</Label>
+              {!estInscription && (
+                <Link
+                  href="/mot-de-passe-oublie"
+                  className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Mot de passe oublié ?
+                </Link>
+              )}
+            </div>
             <Input
               id="motDePasse"
               type="password"
@@ -168,31 +179,4 @@ export function AuthForm({ mode }: { mode: Mode }) {
       </CardContent>
     </Card>
   );
-}
-
-// Traduit en français quelques messages d'erreur courants de Supabase.
-function traduireErreur(messageAnglais: string): string {
-  if (messageAnglais.includes("Invalid login credentials")) {
-    return "Email ou mot de passe incorrect.";
-  }
-  if (messageAnglais.includes("User already registered")) {
-    return "Un compte existe déjà avec cet email.";
-  }
-  if (messageAnglais.includes("Password should be at least")) {
-    return "Le mot de passe doit contenir au moins 6 caractères.";
-  }
-  if (messageAnglais.includes("Email not confirmed")) {
-    return "Votre email n'est pas encore confirmé. Vérifiez votre boîte mail.";
-  }
-  if (messageAnglais.includes("Signups not allowed")) {
-    return "Les inscriptions sont fermées sur ce site.";
-  }
-  if (messageAnglais.includes("rate limit")) {
-    return "Trop d'essais rapprochés. Réessayez dans une heure.";
-  }
-  if (/address .*not authorized/i.test(messageAnglais)) {
-    return "L'email de confirmation ne peut pas être envoyé à cette adresse.";
-  }
-  // Par défaut, on renvoie le message d'origine.
-  return messageAnglais;
 }

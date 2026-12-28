@@ -109,6 +109,16 @@ sign up** dans Supabase (**Authentication → Sign In / Providers**). Pour ouvri
 d'autres, configurer dans Supabase un service d'envoi d'emails (« custom SMTP »). Personne
 ne voit les données des autres dans aucun des deux cas.
 
+### Emails du compte (confirmation, mot de passe oublié)
+
+Dans Supabase, **Authentication → Emails** :
+
+1. **SMTP Settings** : activer un service d'envoi (par exemple Resend). Sans lui, seuls les
+   membres de votre organisation Supabase reçoivent les emails.
+2. **Templates → Reset password** : remplacer l'adresse du lien par
+   `{{ .SiteURL }}/nouveau-mot-de-passe?token_hash={{ .TokenHash }}&type=recovery`.
+   Sans cela, le lien ne marche que dans le navigateur où la demande a été faite.
+
 Un projet Supabase gratuit est mis en pause après 7 jours presque sans activité ; il se
 relance depuis son tableau de bord (**Resume project**).
 
