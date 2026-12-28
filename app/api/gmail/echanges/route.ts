@@ -16,6 +16,7 @@ import {
 import {
   AccesExpire,
   adressesRecherchables,
+  gmailConfigure,
   listerEchanges,
   obtenirJetonAcces,
 } from "@/lib/gmail/google";
@@ -30,6 +31,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function GET(request: NextRequest) {
   const { supabase, userId } = await utilisateurConnecte();
   if (!userId) return json({ etat: "erreur" }, 401);
+  if (!gmailConfigure()) return json({ etat: "non_configure" });
 
   const id = request.nextUrl.searchParams.get("candidature") ?? "";
   if (!UUID.test(id)) return json({ etat: "erreur" }, 400);

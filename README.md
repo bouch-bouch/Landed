@@ -33,15 +33,16 @@ L'application est pensée pour un ordinateur ; elle n'est pas encore adaptée au
 
 ## Installer sa propre version
 
-Il faut [Node.js](https://nodejs.org/) (version 20.9 ou plus récente) et un compte gratuit
-[Supabase](https://supabase.com/). Les rappels par email et Gmail sont facultatifs.
+Il faut [Git](https://git-scm.com/), [Node.js](https://nodejs.org/) (version LTS actuelle,
+22.13 au minimum) et un compte gratuit [Supabase](https://supabase.com/). Les rappels par
+email et Gmail sont facultatifs.
 
 ### 1. Récupérer le code
 
 ```bash
 git clone https://github.com/bouch-bouch/Landed.git
 cd Landed
-npm install
+npm ci
 ```
 
 ### 2. Préparer la base de données
@@ -50,17 +51,22 @@ npm install
 2. Ouvrir **SQL Editor**, coller tout le contenu de
    [`supabase/installation_complete.sql`](supabase/installation_complete.sql), puis
    cliquer sur **Run**. Ce fichier crée les tables, le stockage des CV et les règles
-   d'accès. Il ne s'exécute qu'une fois, sur un projet neuf.
+   d'accès. Il ne s'exécute qu'une fois, sur un projet neuf. (Relancé par erreur, il
+   affiche « already exists » et ne modifie rien.)
 
 ### 3. Renseigner les clés
+
+Copier le fichier `.env.example` et nommer la copie `.env.local` :
 
 ```bash
 cp .env.example .env.local
 ```
 
-Remplir ensuite les trois premières valeurs de `.env.local` avec celles du projet
-Supabase (bouton **Connect**, ou **Settings → API Keys**). Chaque variable est expliquée
-dans le fichier.
+(Dans l'invite de commandes Windows : `copy .env.example .env.local`.)
+
+Remplir ensuite ses trois premières valeurs avec celles du projet Supabase : l'adresse et
+la clé publique (« publishable ») sont derrière le bouton **Connect**, la clé secrète
+(« secret ») dans **Settings → API Keys**. Chaque variable est expliquée dans le fichier.
 
 > `SUPABASE_SERVICE_ROLE_KEY` est une clé **secrète** : elle donne accès à toutes les
 > données. Ne la partagez pas et ne la publiez jamais.
@@ -71,23 +77,33 @@ dans le fichier.
 npm run dev
 ```
 
-Ouvrir **http://localhost:3000** et créer un compte. Par défaut, Supabase envoie un email
-de confirmation : cliquer sur le lien, puis se connecter.
+Ouvrir **http://localhost:3000** et créer un compte **avec la même adresse email que votre
+compte Supabase** : par défaut, Supabase n'envoie l'email de confirmation qu'à celle-ci
+(2 emails par heure au maximum). Cliquer sur le lien reçu, puis se connecter. Pour utiliser
+une autre adresse, désactiver **Confirm email** dans **Authentication → Sign In /
+Providers → Email**.
 
 ## Mettre en ligne
 
 Le plus simple est [Vercel](https://vercel.com/) :
 
-1. Copier (« fork ») ce dépôt sur son compte GitHub, puis l'importer dans Vercel.
-2. Ajouter les variables de `.env.local` dans **Settings → Environment Variables**.
+1. Copier (« fork ») ce dépôt sur son compte GitHub, puis l'importer dans Vercel. **Avant
+   de cliquer sur Deploy**, ouvrir **Environment Variables** et y mettre les variables
+   remplies de `.env.local` : sans elles, le site affiche une erreur.
+2. Pour toute variable ajoutée ou modifiée ensuite (**Settings → Environment Variables**),
+   relancer un déploiement (**Deployments → … → Redeploy**).
 3. Dans Supabase, **Authentication → URL Configuration**, mettre l'adresse du site en
    ligne comme **Site URL**.
 4. Adapter la page [`app/confidentialite/page.tsx`](app/confidentialite/page.tsx) : elle
    nomme l'éditeur du site, son email de contact et la région des serveurs.
 
-N'importe qui peut créer un compte sur votre site, sans voir vos données. Pour en rester
-le seul utilisateur, créez d'abord votre compte, puis désactivez les inscriptions dans
-Supabase (**Authentication → Sign In / Providers**).
+Pour rester le seul utilisateur, créer son compte, puis désactiver **Allow new users to
+sign up** dans Supabase (**Authentication → Sign In / Providers**). Pour ouvrir le site à
+d'autres, configurer dans Supabase un service d'envoi d'emails (« custom SMTP »). Personne
+ne voit les données des autres dans aucun des deux cas.
+
+Un projet Supabase gratuit est mis en pause après 7 jours presque sans activité ; il se
+relance depuis son tableau de bord (**Resume project**).
 
 ## Options
 
@@ -95,8 +111,9 @@ Supabase (**Authentication → Sign In / Providers**).
 
 1. Créer une clé sur [Resend](https://resend.com/) et la mettre dans `RESEND_API_KEY`.
 2. Choisir une longue valeur au hasard pour `CRON_SECRET`.
+3. Ajouter ces deux variables dans Vercel et relancer un déploiement.
 
-Sur Vercel, l'envoi a lieu chaque jour vers 7 h UTC (réglage dans `vercel.json`). Sans
+L'envoi a lieu chaque jour entre 7 h et 8 h UTC (réglage dans `vercel.json`). Sans
 nom de domaine vérifié, Resend n'envoie qu'à l'adresse de son propre compte ;
 l'expéditeur se change dans `app/api/cron/relances/route.ts`.
 
@@ -104,7 +121,9 @@ l'expéditeur se change dans `app/api/cron/relances/route.ts`.
 
 1. Dans [Google Cloud](https://console.cloud.google.com/), créer un projet et activer la
    **Gmail API**.
-2. Configurer l'écran d'accord OAuth avec la seule permission `gmail.readonly`.
+2. Dans **Google Auth Platform**, choisir le type **External** (**Audience**), ajouter son
+   adresse Gmail dans **Test users**, puis la seule permission `gmail.readonly` dans **Data
+   Access**.
 3. Créer un identifiant OAuth de type **Application Web**, avec ces adresses de retour :
    - `http://localhost:3000/api/gmail/callback`
    - `https://votre-site/api/gmail/callback`
@@ -113,7 +132,7 @@ l'expéditeur se change dans `app/api/cron/relances/route.ts`.
 
 Tant que l'application Google est en mode « Testing », l'accès expire au bout de 7 jours.
 Une fois publiée sans validation par Google, elle affiche un avertissement et reste
-limitée à 100 utilisateurs.
+limitée à 100 utilisateurs au total.
 
 ## Comprendre le code
 
@@ -135,7 +154,8 @@ Avant de proposer une modification : `npm run lint` et `npm run build` doivent p
 ## Signaler un problème
 
 Ouvrir une *issue* sur GitHub. Pour une faille de sécurité, écrire plutôt à l'adresse
-indiquée sur la page Confidentialité, sans la rendre publique.
+indiquée en bas de [cette page](https://landed-puce.vercel.app/confidentialite), sans la
+rendre publique.
 
 ## Licence
 

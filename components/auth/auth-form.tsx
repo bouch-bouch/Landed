@@ -184,6 +184,15 @@ function traduireErreur(messageAnglais: string): string {
   if (messageAnglais.includes("Email not confirmed")) {
     return "Votre email n'est pas encore confirmé. Vérifiez votre boîte mail.";
   }
+  if (messageAnglais.includes("Signups not allowed")) {
+    return "Les inscriptions sont fermées sur ce site.";
+  }
+  if (messageAnglais.includes("rate limit")) {
+    return "Trop d'essais rapprochés. Réessayez dans une heure.";
+  }
+  if (/address .*not authorized/i.test(messageAnglais)) {
+    return "L'email de confirmation ne peut pas être envoyé à cette adresse.";
+  }
   // Par défaut, on renvoie le message d'origine.
   return messageAnglais;
 }

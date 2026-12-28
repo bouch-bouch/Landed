@@ -82,7 +82,8 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
     - `components/ui/` — composants shadcn/ui (générés, à ne pas trop modifier à la main).
     - `components/layout/` — mise en page (barre latérale, en-têtes, etc.).
   - `lib/` — code utilitaire et configuration (ex : `navigation.ts`, `utils.ts`).
-- Pages existantes : `/` (Dashboard) et `/candidatures`.
+- Pages existantes : `/` (Dashboard), `/candidatures`, `/profil`, `/login`, `/signup` et
+  `/confidentialite`.
 
 ## Avancement
 
@@ -195,7 +196,7 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
 2. **Pas de SQL nécessaire** : la colonne `statut` n'a aucune contrainte (`text` libre).
    Les anciennes valeurs en base sont remappées **à la lecture** par `remapperStatut()`
    dans `lib/candidatures/db.ts`. Quand l'utilisateur sauvegarde une vieille candidature,
-   la nouvelle valeur est réécrite en base — migration au fil de l'eau.
+   la nouvelle valeur est réécrite en base si le statut a changé.
 3. **Filet de sécurité** : `remapperStatut()` défaut à « À postuler » si jamais une valeur
    totalement inconnue traînait en base, pour qu'aucune candidature ne disparaisse de
    l'affichage / des colonnes Kanban.
@@ -319,8 +320,8 @@ modification de base. Réalisé :
 7. **Nouvelles variables d'environnement** (à mettre dans `.env.local` en local
    et dans Vercel en production, **jamais** en dur, **jamais** préfixées
    `NEXT_PUBLIC_` pour les secrètes) : `RESEND_API_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase : Project Settings → API →
-   `service_role`), `CRON_SECRET`.
+   `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase : Settings → API Keys),
+   `CRON_SECRET`.
 
 > Limite connue (mode test Resend) : avec l'expéditeur `onboarding@resend.dev`,
 > l'email n'arrive que sur l'adresse du compte Resend. Pour envoyer à tout le
@@ -431,6 +432,11 @@ ajouté. Cliquer dessus ouvre la candidature.
    message en français sous la ligne concernée. Les champs sont en
    `inputMode="email"` et non `type="email"`, sinon le navigateur afficherait
    son propre message avant le nôtre.
+
+**On n'enregistre que les champs modifiés.** Aucun SQL. `modifier` (magasin) reçoit
+seulement ce qui change : le statut pour le Kanban, `champsModifies` pour le
+formulaire. **Ne jamais renvoyer toute la candidature** : cela effacerait ce qui a été
+changé entre-temps dans un autre onglet, ou le CV remplacé depuis Profil.
 
 **Échecs visibles (plus d'erreur silencieuse).** Aucun SQL. Réalisé :
 
@@ -589,7 +595,11 @@ cascade », et tout nouveau stockage ajouté à `lib/compte/suppression.ts`.**
    main) : 5 Mo et formats PDF/DOC/DOCX imposés par Supabase lui-même.
 5. **En-têtes de sécurité** → `next.config.ts` (Landed ne peut pas être affiché
    dans une page d'un autre site).
-6. **Captures** → `docs/captures/`, toujours avec des données inventées.
+6. **Installation sans Gmail** : `gmailConfigure()` (`lib/gmail/google.ts`)
+   masque la section du Profil et les échanges si les variables Google manquent.
+7. **Rappels** : lecture page par page (Supabase renvoie 1000 lignes au plus par
+   réponse, sans erreur) et 50 relances au maximum par email.
+8. **Captures** → `docs/captures/`, toujours avec des données inventées.
 
 **Corrections d'affichage.** Formulaire : les lignes « Dossier » et « CV utilisé »
 ne débordent plus (noms longs coupés). Page : un tableau large défile dans son cadre
@@ -601,7 +611,7 @@ Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérif
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
-> Accepté/Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =
+> Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =
 > l'entreprise a répondu (Entretien, Offre reçue, Accepté, Refusé) — on exclut « Relancé »
 > (c'est le candidat) et « Abandonné ».
 

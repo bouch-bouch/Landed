@@ -18,7 +18,14 @@ export type Echange = {
 export type ReponseEchanges =
   // « vuLe » : date de consultation à enregistrer une fois la liste affichée.
   | { etat: "ok"; echanges: Echange[]; vuLe: number }
-  | { etat: "non_connecte" | "expire" | "aucun_email" | "erreur" };
+  | {
+      etat:
+        | "non_configure" // Gmail n'est pas mis en place sur cette installation
+        | "non_connecte"
+        | "expire"
+        | "aucun_email"
+        | "erreur";
+    };
 
 // Réponse de /api/gmail/nouvelles : candidatures à signaler.
 export type ReponseNouvelles =

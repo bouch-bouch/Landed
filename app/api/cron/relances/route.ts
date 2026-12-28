@@ -32,6 +32,10 @@ export const dynamic = "force-dynamic";
 // Abandonné) — même règle que le filtre « Relances à faire » de l'app.
 const SET_TERMINES = new Set<string>(STATUTS_TERMINES);
 
+// Nombre de candidatures lues à la fois, et de lignes au maximum dans un email.
+const TAILLE_PAGE = 1000;
+const NB_LIGNES_EMAIL = 50;
+
 // Journaux : uniquement l'étape et le code d'erreur, JAMAIS d'adresse email.
 // On n'écrit donc ni l'objet d'erreur ni son message : ceux de Resend peuvent
 // contenir une adresse.
@@ -75,8 +79,15 @@ function construireEmailHtml(
   relances: LigneRelance[],
   lienApp: string,
 ): string {
-  // Une ligne de tableau par relance : Entreprise — Poste — Date — Action.
-  const lignes = relances
+  // Une ligne de tableau par relance : Entreprise — Poste — Date — Action, des
+  // plus anciennes aux plus récentes.
+  const lignes = [...relances]
+    .sort((a, b) =>
+      (a.date_prochaine_action ?? "").localeCompare(
+        b.date_prochaine_action ?? "",
+      ),
+    )
+    .slice(0, NB_LIGNES_EMAIL)
     .map((r) => {
       const entreprise = echapperHtml(r.entreprise || "—");
       const poste = echapperHtml(r.poste || "—");
@@ -97,6 +108,10 @@ function construireEmailHtml(
     .join("");
 
   const compte = relances.length;
+  const suite =
+    compte > NB_LIGNES_EMAIL
+      ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">Et ${compte - NB_LIGNES_EMAIL} de plus dans Landed.</p>`
+      : "";
   const motCompte =
     compte > 1 ? `${compte} relances` : `${compte} relance`;
 
@@ -122,6 +137,7 @@ function construireEmailHtml(
           </thead>
           <tbody>${lignes}</tbody>
         </table>
+        ${suite}
 
         <div style="margin:28px 0 8px;">
           <a href="${lienApp}" style="display:inline-block;background:#D97706;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:8px;">
@@ -177,29 +193,37 @@ export async function GET(request: Request) {
 
   // --- 4. Récupération des relances « à faire » ---------------------------
   // On ne prend que les candidatures avec une date de relance renseignée et
-  // dont la date est aujourd'hui ou passée. On exclut les statuts terminés
-  // directement dans la requête (filtre supplémentaire en JS par sécurité).
-  const { data, error } = await supabaseAdmin
-    .from("candidatures")
-    .select(
-      "user_id, entreprise, poste, statut, prochaine_action, date_prochaine_action",
-    )
-    .not("date_prochaine_action", "is", null)
-    .lte("date_prochaine_action", aujourdhui);
+  // dont la date est aujourd'hui ou passée, hors statuts terminés.
+  //
+  // Supabase limite le nombre de lignes par réponse (1000 par défaut) : on lit
+  // donc page par page, sinon des utilisateurs seraient oubliés sans erreur.
+  const relances: LigneRelance[] = [];
+  for (let lues = 0; ; ) {
+    const { data, error } = await supabaseAdmin
+      .from("candidatures")
+      .select(
+        "user_id, entreprise, poste, statut, prochaine_action, date_prochaine_action",
+      )
+      .not("date_prochaine_action", "is", null)
+      .lte("date_prochaine_action", aujourdhui)
+      .not("statut", "in", `("${STATUTS_TERMINES.join('","')}")`)
+      .order("id")
+      .range(lues, lues + TAILLE_PAGE - 1);
 
-  if (error) {
-    noterErreur("Lecture des candidatures", error.code);
-    return Response.json(
-      { erreur: "Lecture des candidatures impossible." },
-      { status: 500 },
-    );
+    if (error) {
+      noterErreur("Lecture des candidatures", error.code);
+      return Response.json(
+        { erreur: "Lecture des candidatures impossible." },
+        { status: 500 },
+      );
+    }
+    if (data.length === 0) break;
+    lues += data.length;
+
+    // Filtre de sécurité en JS : on retire les candidatures terminées
+    // (Accepté / Refusé / Abandonné) — même règle que dans l'app.
+    relances.push(...data.filter((ligne) => !SET_TERMINES.has(ligne.statut)));
   }
-
-  // Filtre de sécurité en JS : on retire les candidatures terminées
-  // (Accepté / Refusé / Abandonné) — même règle que dans l'app.
-  const relances = (data ?? []).filter(
-    (ligne) => !SET_TERMINES.has(ligne.statut),
-  ) as LigneRelance[];
 
   // --- 5. Regroupement par utilisateur ------------------------------------
   const parUtilisateur = new Map<string, LigneRelance[]>();

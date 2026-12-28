@@ -74,6 +74,8 @@ export function EchangesGmail({ candidatureId }: { candidatureId: string }) {
     setTentative((n) => n + 1);
   }
 
+  if (reponse?.etat === "non_configure") return null;
+
   return (
     <section className="min-w-0">
       <div className="flex min-h-7 items-center justify-between gap-2">

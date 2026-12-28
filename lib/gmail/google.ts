@@ -33,8 +33,21 @@ const ORIGINES = [
   "http://localhost:3000",
   process.env.APP_URL || "https://landed-puce.vercel.app",
 ].flatMap((adresse) =>
-  URL.canParse(adresse) ? [new URL(adresse).origin] : [],
+  // Une adresse mal saisie (sans « https:// ») est ignorée.
+  /^https?:\/\//.test(adresse) && URL.canParse(adresse)
+    ? [new URL(adresse).origin]
+    : [],
 );
+
+// Faux si la connexion Gmail, facultative, n'a pas été mise en place sur cette
+// installation : l'interface n'en parle alors pas.
+export function gmailConfigure(): boolean {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+      process.env.GOOGLE_CLIENT_SECRET &&
+      process.env.GMAIL_TOKEN_KEY,
+  );
+}
 
 // Google refuse le jeton : l'utilisateur doit reconnecter Gmail.
 export class AccesExpire extends Error {}

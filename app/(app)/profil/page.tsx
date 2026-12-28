@@ -9,6 +9,7 @@
 import { Connexions } from "@/components/profil/connexions";
 import { ProfilView } from "@/components/profil/profil-view";
 import { SuppressionCompte } from "@/components/profil/suppression-compte";
+import { gmailConfigure } from "@/lib/gmail/google";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 export default async function ProfilPage({
@@ -27,7 +28,9 @@ export default async function ProfilPage({
   return (
     <>
       <ProfilView />
-      <Connexions retour={typeof gmail === "string" ? gmail : null} />
+      {gmailConfigure() && (
+        <Connexions retour={typeof gmail === "string" ? gmail : null} />
+      )}
       {user?.email && <SuppressionCompte email={user.email} />}
     </>
   );
