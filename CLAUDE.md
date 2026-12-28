@@ -82,8 +82,8 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
     - `components/ui/` — composants shadcn/ui (générés, à ne pas trop modifier à la main).
     - `components/layout/` — mise en page (barre latérale, en-têtes, etc.).
   - `lib/` — code utilitaire et configuration (ex : `navigation.ts`, `utils.ts`).
-- Pages existantes : `/` (Dashboard), `/candidatures`, `/agenda`, `/profil`, `/login`, `/signup` et
-  `/confidentialite`.
+- Pages existantes : `/` (Dashboard), `/candidatures`, `/agenda`, `/profil`, `/login`, `/signup`,
+  `/mot-de-passe-oublie`, `/nouveau-mot-de-passe` et `/confidentialite`.
 
 ## Avancement
 
@@ -728,6 +728,20 @@ formulaire, à enregistrer par l'utilisateur. Nom de signature : navigateur seul
 3. **`ce-qui-fonctionne.tsx`** (`efficacite.ts`) : réponses et entretiens par source et par
    CV. Pas de pourcentage en dessous de 5 envois.
 
+**Mot de passe oublié** (accord d'Alexandre le 28/12/2026). Aucun SQL. Réalisé :
+
+1. **Pages** → `/mot-de-passe-oublie` (demande) et `/nouveau-mot-de-passe` (ouverte par le
+   lien reçu), dans `app/(auth)/` et `components/auth/`. Même réponse que le compte existe
+   ou non.
+2. **Lien vérifié à l'envoi du formulaire**, pas à l'ouverture : les messageries d'écoles
+   ouvrent les liens pour les contrôler et l'useraient. **Règle : être déjà connecté ne
+   suffit jamais pour changer le mot de passe**, le compte ouvert peut être un autre.
+3. **Après le changement** : connecté ici, déconnecté des autres appareils.
+4. **Réglages Supabase** : modèle d'email « Reset password » et envoi par Resend (custom
+   SMTP), voir README. Avec le modèle par défaut, le lien ne marche que dans le navigateur
+   où la demande a été faite.
+5. Messages d'erreur en français → `lib/auth/erreurs.ts`.
+
 **Tests automatiques** : `npm test` (dossier `tests/`, sans base ni connexion), à lancer avec
 `npm run lint` et `npm run build` avant toute mise en ligne.
 
@@ -735,7 +749,7 @@ formulaire, à enregistrer par l'utilisateur. Nom de signature : navigateur seul
 ajouter des concurrents). Ne pas la reproposer.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. suivi
-« déjà notifié », édition du profil, mot de passe oublié (avec l'accord d'Alexandre).
+« déjà notifié », édition du profil.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =

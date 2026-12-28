@@ -4,19 +4,24 @@
 // À chaque navigation, cette fonction :
 //   1. rafraîchit la session de l'utilisateur (garde la connexion active),
 //   2. redirige vers /login si l'on tente d'accéder à l'app sans être connecté,
-//   3. redirige vers l'accueil si un utilisateur déjà connecté ouvre /login ou
-//      /signup.
+//   3. redirige vers l'accueil si un utilisateur déjà connecté ouvre /login,
+//      /signup ou /mot-de-passe-oublie.
 // =========================================================================
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Pages accessibles SANS être connecté.
-const CHEMINS_PUBLICS = ["/login", "/signup"];
+const CHEMINS_PUBLICS = ["/login", "/signup", "/mot-de-passe-oublie"];
 
 // Page d'information lisible par TOUS, connecté ou non. Elle n'est pas dans la
 // liste ci-dessus, car un utilisateur connecté y serait renvoyé vers l'accueil.
 const PAGE_CONFIDENTIALITE = "/confidentialite";
+
+// Page ouverte par le lien « mot de passe oublié » reçu par email. Lisible par tous
+// elle aussi : on peut être encore connecté sur cet appareil. C'est le lien, vérifié
+// par Supabase, qui autorise le changement.
+const PAGE_NOUVEAU_MOT_DE_PASSE = "/nouveau-mot-de-passe";
 
 // Agenda lu par Google, Apple ou Outlook : son adresse contient un jeton secret,
 // vérifié par la route elle-même.
@@ -42,6 +47,7 @@ export async function gererSession(request: NextRequest) {
   // Adresse EXACTE uniquement : « /confidentialite-autre » reste protégée.
   if (
     request.nextUrl.pathname === PAGE_CONFIDENTIALITE ||
+    request.nextUrl.pathname === PAGE_NOUVEAU_MOT_DE_PASSE ||
     FICHIER_AGENDA.test(request.nextUrl.pathname) ||
     ACCES_IA.test(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith(DECOUVERTE)

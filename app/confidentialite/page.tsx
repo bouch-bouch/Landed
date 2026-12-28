@@ -159,8 +159,9 @@ export default function ConfidentialitePage() {
             s&apos;afficher, sans y être enregistrés.
           </li>
           <li>
-            <strong>Resend</strong> : envoie les rappels par email. Il reçoit
-            votre adresse email, l&apos;entreprise, le poste, la date et
+            <strong>Resend</strong> : envoie les emails de votre compte
+            (confirmation, nouveau mot de passe) et les rappels. Il reçoit
+            votre adresse email et, pour les rappels, l&apos;entreprise, le poste, la date et
             l&apos;action des relances à faire et, la veille et le jour d&apos;un
             entretien, ce que vous avez saisi à son sujet, notes comprises. Il ne
             reçoit aucune donnée issue de Gmail.
