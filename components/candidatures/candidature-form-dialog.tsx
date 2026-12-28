@@ -43,6 +43,7 @@ import {
   type Contact,
 } from "@/lib/candidatures/types";
 import { dateDuJourISO } from "@/lib/candidatures/filtres";
+import { lireCvDeCandidature } from "@/lib/candidatures/db";
 import { useDossiers } from "@/lib/dossiers/store";
 import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
 import { trouverCvPrincipal, type Cv } from "@/lib/cvs/types";
@@ -132,6 +133,10 @@ export function CandidatureFormDialog({
   //   - « nouveauDossierNom » est le texte saisi pour ce nouveau dossier.
   const [creationDossierOuverte, setCreationDossierOuverte] = useState(false);
   const [nouveauDossierNom, setNouveauDossierNom] = useState("");
+  const [creationDossierEnCours, setCreationDossierEnCours] = useState(false);
+  // Pendant un enregistrement ou une création de dossier, on attend le résultat :
+  // ni second envoi, ni fermeture.
+  const occupe = enregistrementEnCours || creationDossierEnCours;
 
   // État LOCAL dédié au menu déroulant « Dossier ».
   // Pourquoi un état séparé ? Le composant <Select> de Radix attend une valeur
@@ -187,17 +192,22 @@ export function CandidatureFormDialog({
     (async () => {
       try {
         const liste = await listerCvs();
+        // CV remplacé ou supprimé depuis (dans un autre onglet) : on relit celui
+        // de la candidature au lieu d'afficher un menu vide.
+        const initial = candidatureInitiale?.cvId;
+        const actuel =
+          candidatureInitiale && initial && !liste.some((c) => c.id === initial)
+            ? await lireCvDeCandidature(candidatureInitiale.id)
+            : initial;
         if (annule) return;
         setCvs(liste);
         setEtatCvs("pret");
         if (!candidatureInitiale) {
           const principal = trouverCvPrincipal(liste);
           setCvSelectionne(principal ? principal.id : VALEUR_SANS_CV);
-        } else {
-          // CV supprimé entre-temps (dans un autre onglet) : l'enregistrement
-          // serait refusé, on repasse donc à « Aucun ».
-          setCvSelectionne((actuel) =>
-            liste.some((cv) => cv.id === actuel) ? actuel : VALEUR_SANS_CV,
+        } else if (actuel !== initial) {
+          setCvSelectionne((choisi) =>
+            choisi === initial ? (actuel ?? VALEUR_SANS_CV) : choisi,
           );
         }
       } catch (e) {
@@ -280,8 +290,9 @@ export function CandidatureFormDialog({
   // Crée un nouveau dossier à la volée, puis le sélectionne dans le formulaire.
   async function creerDossierEtSelectionner() {
     const nom = nouveauDossierNom.trim();
-    if (!nom) return;
+    if (!nom || occupe) return;
     setErreurAction(null);
+    setCreationDossierEnCours(true);
     try {
       const nouveau = await ajouterDossier(nom);
       // On met à jour DIRECTEMENT l'état du menu déroulant (et plus rien d'autre).
@@ -293,13 +304,15 @@ export function CandidatureFormDialog({
       setErreurAction(
         "Le dossier n'a pas été créé. Vérifiez votre connexion et réessayez.",
       );
+    } finally {
+      setCreationDossierEnCours(false);
     }
   }
 
   // Validation + enregistrement.
   async function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
-    if (enregistrementEnCours) return;
+    if (occupe) return;
     setErreurAction(null);
 
     // Vérifie les champs obligatoires (sans espaces superflus).
@@ -369,12 +382,18 @@ export function CandidatureFormDialog({
   return (
     <Dialog
       open={open}
-      // Pas de fermeture pendant l'enregistrement : on attend le résultat.
       onOpenChange={(ouvert) => {
-        if (!enregistrementEnCours) onOpenChange(ouvert);
+        if (!occupe) onOpenChange(ouvert);
       }}
     >
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent
+        className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        // Échap dans le mini-champ « nouveau dossier » ne ferme que ce champ.
+        onEscapeKeyDown={(e) => {
+          if (document.activeElement?.id === "nouveauDossier")
+            e.preventDefault();
+        }}
+      >
         <DialogHeader className="px-6 pt-6 pb-4">
           <DialogTitle className="text-lg">
             {modeModification
@@ -697,6 +716,7 @@ export function CandidatureFormDialog({
                   // Mini-champ de création
                   <div className="flex items-center gap-2">
                     <Input
+                      id="nouveauDossier"
                       value={nouveauDossierNom}
                       onChange={(e) => setNouveauDossierNom(e.target.value)}
                       placeholder="Nom du nouveau dossier"
@@ -715,7 +735,7 @@ export function CandidatureFormDialog({
                     <Button
                       type="button"
                       onClick={creerDossierEtSelectionner}
-                      disabled={!nouveauDossierNom.trim()}
+                      disabled={!nouveauDossierNom.trim() || occupe}
                     >
                       Créer
                     </Button>
@@ -740,7 +760,9 @@ export function CandidatureFormDialog({
                   <div className="flex items-center gap-2">
                     <Select
                       value={dossierSelectionne}
-                      onValueChange={setDossierSelectionne}
+                      // Le menu signale « "" » quand son option n'est pas encore dans la
+                      // liste (dossier tout juste créé) : on l'ignore.
+                      onValueChange={(v) => v && setDossierSelectionne(v)}
                     >
                       <SelectTrigger className="min-w-0 flex-1">
                         <SelectValue />
@@ -802,7 +824,7 @@ export function CandidatureFormDialog({
                   <div className="flex items-center gap-2">
                     <Select
                       value={cvSelectionne}
-                      onValueChange={setCvSelectionne}
+                      onValueChange={(v) => v && setCvSelectionne(v)}
                     >
                       <SelectTrigger className="min-w-0 flex-1">
                         <SelectValue />
@@ -871,11 +893,11 @@ export function CandidatureFormDialog({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              disabled={enregistrementEnCours}
+              disabled={occupe}
             >
               Annuler
             </Button>
-            <Button type="submit" disabled={enregistrementEnCours}>
+            <Button type="submit" disabled={occupe}>
               {enregistrementEnCours
                 ? "Enregistrement…"
                 : modeModification

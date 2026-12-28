@@ -73,6 +73,7 @@ export function Sidebar({ email }: { email: string }) {
   // États locaux pour la création et l'édition de dossiers.
   const [creationOuverte, setCreationOuverte] = useState(false);
   const [nouveauNom, setNouveauNom] = useState("");
+  const [creationEnCours, setCreationEnCours] = useState(false);
   const [editionId, setEditionId] = useState<string | null>(null);
   const [editionNom, setEditionNom] = useState("");
   const [aSupprimer, setASupprimer] = useState<Dossier | null>(null);
@@ -90,8 +91,9 @@ export function Sidebar({ email }: { email: string }) {
   // Création d'un nouveau dossier.
   async function creerDossier() {
     const nom = nouveauNom.trim();
-    if (!nom) return;
+    if (!nom || creationEnCours) return;
     setErreurDossier(null);
+    setCreationEnCours(true);
     try {
       await ajouter(nom);
       setNouveauNom("");
@@ -99,6 +101,8 @@ export function Sidebar({ email }: { email: string }) {
     } catch (e) {
       console.error("Échec de la création du dossier :", e);
       setErreurDossier("Le dossier n'a pas été créé. Réessayez.");
+    } finally {
+      setCreationEnCours(false);
     }
   }
 
@@ -260,7 +264,7 @@ export function Sidebar({ email }: { email: string }) {
               size="icon-sm"
               aria-label="Créer le dossier"
               onClick={creerDossier}
-              disabled={!nouveauNom.trim()}
+              disabled={!nouveauNom.trim() || creationEnCours}
             >
               <Check className="size-4" />
             </Button>
@@ -347,7 +351,7 @@ export function Sidebar({ email }: { email: string }) {
                       href={`/candidatures?dossier=${dossier.id}`}
                       className={classeLienDossier(actif)}
                     >
-                      <Folder className="size-4" />
+                      <Folder className="size-4 shrink-0" />
                       <span className="truncate">{dossier.nom}</span>
                     </Link>
 

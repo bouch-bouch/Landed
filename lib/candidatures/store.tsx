@@ -37,7 +37,8 @@ type ContexteCandidatures = {
   chargementEchoue: boolean;
   // Ces actions échouent (promesse rejetée) si la base n'a rien enregistré.
   ajouter: (donnees: CandidatureSansId) => Promise<void>;
-  modifier: (id: string, donnees: CandidatureSansId) => Promise<void>;
+  // « modifier » ne reçoit que les champs à changer.
+  modifier: (id: string, donnees: Partial<CandidatureSansId>) => Promise<void>;
   supprimer: (id: string) => Promise<void>;
   // Suppression en lot (case à cocher → bouton « Supprimer la sélection »).
   supprimerPlusieurs: (ids: string[]) => Promise<void>;
@@ -106,8 +107,9 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Modifie une candidature existante.
-  async function modifier(id: string, donnees: CandidatureSansId) {
+  // Modifie une candidature existante (uniquement les champs fournis).
+  async function modifier(id: string, donnees: Partial<CandidatureSansId>) {
+    if (Object.keys(donnees).length === 0) return;
     try {
       const maj = await majCandidature(id, donnees);
       setCandidatures((liste) => liste.map((c) => (c.id === id ? maj : c)));

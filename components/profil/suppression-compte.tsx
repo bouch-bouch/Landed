@@ -100,7 +100,14 @@ export function SuppressionCompte({ email }: { email: string }) {
             Supprimer mon compte
           </Button>
         </AlertDialogTrigger>
-        <AlertDialogContent className="data-[size=default]:sm:max-w-md">
+        <AlertDialogContent
+          className="data-[size=default]:sm:max-w-md"
+          // Curseur directement dans le champ (par défaut : sur « Annuler »).
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            document.getElementById("confirmation-email")?.focus();
+          }}
+        >
           <form onSubmit={supprimer} className="grid min-w-0 gap-4">
             <AlertDialogHeader>
               <AlertDialogTitle>Supprimer votre compte ?</AlertDialogTitle>

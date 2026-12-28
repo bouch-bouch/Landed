@@ -31,8 +31,7 @@ const STATUTS_VALIDES = new Set<string>(STATUTS);
 // Phase 6) vers les nouvelles. Évite que des candidatures historiques
 // disparaissent de l'affichage ou tombent dans une colonne Kanban inconnue.
 //
-// Quand l'utilisateur sauvegarde une telle candidature, la valeur remappée
-// est réécrite en base — la migration se fait donc « au fil de l'eau ».
+// L'ancienne valeur reste en base jusqu'au prochain changement de statut.
 function remapperStatut(brut: string): Statut {
   // Les 4 anciens statuts d'entretien → unique « Entretien ».
   if (
@@ -99,31 +98,55 @@ function ligneVersCandidature(ligne: LigneBdd): Candidature {
   };
 }
 
-// Objet du formulaire → colonnes de la base de données.
-// Les champs « date » vides doivent être enregistrés comme « null » (une date
-// vide n'est pas valide en base). On ne renseigne PAS user_id : la base le
-// remplit automatiquement avec l'utilisateur connecté.
-function candidatureVersLigne(donnees: CandidatureSansId) {
-  return {
-    entreprise: donnees.entreprise,
-    poste: donnees.poste,
-    type_contrat: donnees.typeContrat,
-    localisation: donnees.localisation,
-    statut: donnees.statut,
-    date_candidature: donnees.dateCandidature || null,
-    source: donnees.source,
-    prochaine_action: donnees.prochaineAction,
-    date_prochaine_action: donnees.dateProchaineAction || null,
-    niveau_interet: donnees.niveauInteret,
-    remuneration: donnees.remuneration,
-    lien_offre: donnees.lienOffre,
-    contact_nom: donnees.contactNom,
-    contact_email: donnees.contactEmail,
-    autres_contacts: donnees.autresContacts,
-    notes: donnees.notes,
-    dossier_id: donnees.dossierId, // « null » = candidature non classée
-    cv_id: donnees.cvId, // « null » = aucun CV associé
-  };
+// Champ de l'app → colonne de la base de données. On ne renseigne PAS user_id :
+// la base le remplit automatiquement avec l'utilisateur connecté.
+const COLONNES: Record<keyof CandidatureSansId, string> = {
+  entreprise: "entreprise",
+  poste: "poste",
+  typeContrat: "type_contrat",
+  localisation: "localisation",
+  statut: "statut",
+  dateCandidature: "date_candidature",
+  source: "source",
+  prochaineAction: "prochaine_action",
+  dateProchaineAction: "date_prochaine_action",
+  niveauInteret: "niveau_interet",
+  remuneration: "remuneration",
+  lienOffre: "lien_offre",
+  contactNom: "contact_nom",
+  contactEmail: "contact_email",
+  autresContacts: "autres_contacts",
+  notes: "notes",
+  dossierId: "dossier_id", // « null » = candidature non classée
+  cvId: "cv_id", // « null » = aucun CV associé
+};
+const CHAMPS = Object.keys(COLONNES) as (keyof CandidatureSansId)[];
+
+// Champs fournis → colonnes. Une date vide n'est pas valide en base : elle est
+// enregistrée comme « null ».
+function candidatureVersLigne(donnees: Partial<CandidatureSansId>) {
+  return Object.fromEntries(
+    CHAMPS.filter((champ) => champ in donnees).map((champ) => [
+      COLONNES[champ],
+      champ === "dateCandidature" || champ === "dateProchaineAction"
+        ? donnees[champ] || null
+        : donnees[champ],
+    ]),
+  );
+}
+
+// Ne garde que les champs réellement modifiés. On n'enregistre que ceux-là :
+// renvoyer toute la candidature effacerait ce qui a été changé entre-temps
+// ailleurs (autre onglet, remplacement d'un CV depuis Profil…).
+export function champsModifies(
+  avant: CandidatureSansId,
+  apres: CandidatureSansId,
+): Partial<CandidatureSansId> {
+  return Object.fromEntries(
+    CHAMPS.filter(
+      (champ) => JSON.stringify(avant[champ]) !== JSON.stringify(apres[champ]),
+    ).map((champ) => [champ, apres[champ]]),
+  );
 }
 
 // Récupère toutes les candidatures de l'utilisateur connecté (plus récentes
@@ -154,10 +177,11 @@ export async function insererCandidature(
   return ligneVersCandidature(data as LigneBdd);
 }
 
-// Modifie une candidature existante et renvoie la version enregistrée.
+// Modifie les champs fournis d'une candidature (les autres ne sont pas touchés)
+// et renvoie la version enregistrée, complète.
 export async function majCandidature(
   id: string,
-  donnees: CandidatureSansId,
+  donnees: Partial<CandidatureSansId>,
 ): Promise<Candidature> {
   const supabase = creerClientNavigateur();
   const { data, error } = await supabase
@@ -187,6 +211,18 @@ export async function listerCandidaturesUtilisantCv(
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
+}
+
+// CV actuellement associé à une candidature, relu en base.
+export async function lireCvDeCandidature(id: string): Promise<string | null> {
+  const supabase = creerClientNavigateur();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("cv_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.cv_id ?? null;
 }
 
 // Associe à un nouveau CV toutes les candidatures qui utilisaient l'ancien.

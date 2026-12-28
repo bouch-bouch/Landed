@@ -316,6 +316,7 @@ export function ProfilView() {
     const { cv: cible, entreprises } = aSupprimer;
     setASupprimer(null);
     setErreur("");
+    setEnvoiEnCours(true);
     try {
       await supprimerCv(cible);
       await charger();
@@ -323,18 +324,23 @@ export function ProfilView() {
     } catch (e) {
       console.error("Échec de la suppression :", e);
       setErreur("La suppression a échoué. Réessayez plus tard.");
+    } finally {
+      setEnvoiEnCours(false);
     }
   }
 
   // Définit une version secondaire comme CV principal.
   async function rendrePrincipal(cv: Cv) {
     setErreur("");
+    setEnvoiEnCours(true);
     try {
       await definirCvPrincipal(cv.id);
       await charger();
     } catch (e) {
       console.error("Échec du changement de CV principal :", e);
       setErreur("Impossible de définir ce CV comme principal.");
+    } finally {
+      setEnvoiEnCours(false);
     }
   }
 
@@ -527,7 +533,7 @@ export function ProfilView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer ce CV ?</AlertDialogTitle>
-            <AlertDialogDescription className="wrap-anywhere">
+            <AlertDialogDescription>
               {aSupprimer
                 ? `Le fichier « ${aSupprimer.cv.fileName} » sera définitivement supprimé. Cette action est irréversible.`
                 : ""}
@@ -563,7 +569,7 @@ export function ProfilView() {
         <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Que faire de l&apos;ancien CV ?</AlertDialogTitle>
-            <AlertDialogDescription className="wrap-anywhere">
+            <AlertDialogDescription>
               {aRemplacer
                 ? `« ${aRemplacer.ancien.fileName} » est utilisé par ${candidaturesLisibles(aRemplacer.entreprises)}.`
                 : ""}
@@ -690,6 +696,7 @@ function CarteCv({
             variant="ghost"
             size="sm"
             onClick={onRendrePrincipal}
+            disabled={envoiEnCours}
           >
             <Star className="size-4" />
             Définir comme principal

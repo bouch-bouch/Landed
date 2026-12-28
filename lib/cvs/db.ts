@@ -57,6 +57,8 @@ function ligneVersCv(ligne: LigneBdd): Cv {
 // « null » si tout va bien. On vérifie l'extension ET le type MIME, ainsi que
 // la taille maximale.
 export function validerFichier(fichier: File): string | null {
+  if (fichier.size === 0) return "Ce fichier est vide.";
+
   // Taille
   if (fichier.size > TAILLE_MAX_OCTETS) {
     return "Le fichier dépasse la taille maximale de 5 Mo.";

@@ -43,6 +43,7 @@ import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
 import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
 import { cn } from "@/lib/utils";
+import { champsModifies } from "@/lib/candidatures/db";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
 import { useNouvellesReponses } from "@/lib/gmail/nouvelles-reponses";
@@ -237,7 +238,10 @@ export function CandidaturesView() {
   // Renvoie la promesse : le formulaire attend le résultat avant de se fermer.
   function enregistrer(donnees: CandidatureSansId): Promise<void> {
     return candidatureEnCours
-      ? modifier(candidatureEnCours.id, donnees)
+      ? modifier(
+          candidatureEnCours.id,
+          champsModifies(candidatureEnCours, donnees),
+        )
       : ajouter(donnees);
   }
 
@@ -311,16 +315,14 @@ export function CandidaturesView() {
     }
   }
 
-  // Changement de statut depuis le Kanban (drag & drop) : on met à jour
-  // la candidature en gardant tous ses autres champs.
+  // Changement de statut depuis le Kanban (drag & drop) : seul le statut est
+  // enregistré, les autres champs ne sont pas touchés.
   async function changerStatut(id: string, nouveauStatut: Statut) {
     const candidature = candidatures.find((c) => c.id === id);
     if (!candidature) return;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { id: _id, ...sansId } = candidature;
     setErreurAction(null);
     try {
-      await modifier(id, { ...sansId, statut: nouveauStatut });
+      await modifier(id, { statut: nouveauStatut });
     } catch {
       setErreurAction(
         `Le statut de la candidature chez ${candidature.entreprise} n'a pas été modifié. Vérifiez votre connexion et réessayez.`,
