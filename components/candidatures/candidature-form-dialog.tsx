@@ -42,6 +42,7 @@ import {
   type CandidatureSansId,
   type Contact,
 } from "@/lib/candidatures/types";
+import { dateDuJourISO } from "@/lib/candidatures/filtres";
 import { useDossiers } from "@/lib/dossiers/store";
 import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
 import { trouverCvPrincipal, type Cv } from "@/lib/cvs/types";
@@ -64,11 +65,6 @@ function emailValide(email: string): boolean {
   );
 }
 
-// Renvoie la date du jour au format "AAAA-MM-JJ" (compatible avec <input type="date">).
-function dateDuJour(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 // Valeurs de départ pour une NOUVELLE candidature.
 function valeursParDefaut(): CandidatureSansId {
   return {
@@ -77,7 +73,7 @@ function valeursParDefaut(): CandidatureSansId {
     typeContrat: "Stage",
     localisation: "",
     statut: "À postuler",
-    dateCandidature: dateDuJour(),
+    dateCandidature: dateDuJourISO(),
     source: "LinkedIn",
     prochaineAction: "",
     dateProchaineAction: "",
@@ -159,25 +155,20 @@ export function CandidatureFormDialog({
   const [lienCvEnCours, setLienCvEnCours] = useState(false);
 
   // À l'ouverture, on remplit le formulaire : soit avec la candidature à
-  // modifier, soit avec les valeurs par défaut pour un ajout.
-  useEffect(() => {
+  // modifier, soit avec les valeurs par défaut pour un ajout. (Ajustement d'état
+  // pendant le rendu : évite d'afficher un instant la saisie précédente.)
+  const [ouvertPour, setOuvertPour] = useState<string | null>(null);
+  const cible = open ? (candidatureInitiale?.id ?? "nouvelle") : null;
+  if (cible !== ouvertPour) {
+    setOuvertPour(cible);
     if (open) {
-      if (candidatureInitiale) {
-        // On retire l'identifiant : le formulaire ne manipule que les champs.
-        const { id: _id, ...champs } = candidatureInitiale;
-        setValeurs(champs);
-        // On synchronise aussi le menu Dossier sur la valeur courante.
-        setDossierSelectionne(champs.dossierId ?? VALEUR_SANS_DOSSIER);
-        // Menu « CV utilisé » : on part du CV déjà associé à la candidature.
-        setCvSelectionne(champs.cvId ?? VALEUR_SANS_CV);
-      } else {
-        // Ajout : valeurs par défaut, sans dossier.
-        setValeurs(valeursParDefaut());
-        setDossierSelectionne(VALEUR_SANS_DOSSIER);
-        // En création : « Aucun » par défaut, remplacé par le CV principal
-        // une fois la liste des CV chargée (voir l'effet dédié plus bas).
-        setCvSelectionne(VALEUR_SANS_CV);
-      }
+      setValeurs(candidatureInitiale ?? valeursParDefaut());
+      setDossierSelectionne(
+        candidatureInitiale?.dossierId ?? VALEUR_SANS_DOSSIER,
+      );
+      // En création : « Aucun », remplacé par le CV principal une fois la liste
+      // des CV chargée (voir l'effet ci-dessous).
+      setCvSelectionne(candidatureInitiale?.cvId ?? VALEUR_SANS_CV);
       setErreurs({});
       setErreurAction(null);
       setEtatCvs("chargement");
@@ -185,7 +176,7 @@ export function CandidatureFormDialog({
       setCreationDossierOuverte(false);
       setNouveauDossierNom("");
     }
-  }, [open, candidatureInitiale]);
+  }
 
   // Charge la liste des CV de l'utilisateur à chaque ouverture du formulaire.
   // Pour une NOUVELLE candidature, on présélectionne le CV principal
@@ -202,6 +193,12 @@ export function CandidatureFormDialog({
         if (!candidatureInitiale) {
           const principal = trouverCvPrincipal(liste);
           setCvSelectionne(principal ? principal.id : VALEUR_SANS_CV);
+        } else {
+          // CV supprimé entre-temps (dans un autre onglet) : l'enregistrement
+          // serait refusé, on repasse donc à « Aucun ».
+          setCvSelectionne((actuel) =>
+            liste.some((cv) => cv.id === actuel) ? actuel : VALEUR_SANS_CV,
+          );
         }
       } catch (e) {
         console.error("Échec du chargement des CV :", e);
@@ -745,7 +742,7 @@ export function CandidatureFormDialog({
                       value={dossierSelectionne}
                       onValueChange={setDossierSelectionne}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger className="min-w-0 flex-1">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -807,7 +804,7 @@ export function CandidatureFormDialog({
                       value={cvSelectionne}
                       onValueChange={setCvSelectionne}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger className="min-w-0 flex-1">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

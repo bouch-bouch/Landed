@@ -69,6 +69,7 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
   // Au premier affichage : chargement initial.
   // On surveille aussi la connexion/déconnexion pour recharger ou vider la liste.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial depuis la base, une seule fois
     recharger();
 
     const supabase = creerClientNavigateur();
