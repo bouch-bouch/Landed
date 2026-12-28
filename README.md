@@ -157,7 +157,7 @@ Avant de proposer une modification : `npm run lint` et `npm run build` doivent p
 ## Signaler un problème
 
 Ouvrir une *issue* sur GitHub. Pour une faille de sécurité, écrire plutôt à l'adresse
-indiquée en bas de [cette page](https://landed-puce.vercel.app/confidentialite), sans la
+indiquée en bas de [cette page](https://getlanded.fr/confidentialite), sans la
 rendre publique.
 
 ## Licence

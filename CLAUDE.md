@@ -323,9 +323,9 @@ modification de base. Réalisé :
    `SUPABASE_SERVICE_ROLE_KEY` (clé secrète Supabase : Settings → API Keys),
    `CRON_SECRET`.
 
-> Limite connue (mode test Resend) : avec l'expéditeur `onboarding@resend.dev`,
-> l'email n'arrive que sur l'adresse du compte Resend. Pour envoyer à tout le
-> monde, il faudra vérifier un domaine dans Resend.
+> Expéditeur en ligne : `rappels@getlanded.fr` (domaine vérifié dans Resend, donc
+> tous les utilisateurs reçoivent leurs rappels). Sans `EMAIL_EXPEDITEUR`, on
+> retombe sur `onboarding@resend.dev`, qui n'écrit qu'au titulaire du compte Resend.
 
 **Phase 10 (espace Profil + stockage des CV) terminée.** Réalisé :
 
@@ -597,6 +597,11 @@ cascade », et tout nouveau stockage ajouté à `lib/compte/suppression.ts`.**
    dans Vercel (Domains)** : la tâche quotidienne ne suit pas les redirections et
    les liens d'agenda déjà copiés doivent répondre. Expéditeur des rappels :
    `EMAIL_EXPEDITEUR`.
+   **En ligne depuis le 28/12/2026 : `https://getlanded.fr`** (acheté chez OVH, à
+   renouveler avant le 28/12/2027). Zone DNS chez OVH : site → Vercel ; `send`,
+   `rsend`, `resend._domainkey` et `_dmarc` → Resend. `www` renvoie vers
+   `getlanded.fr`. Adresse aussi déclarée chez Google (retour Gmail, écran de
+   consentement) et dans Supabase (Site URL).
 4. **Limites du stockage** → `supabase/migration_limites_cv.sql` (à exécuter à la
    main) : 5 Mo et formats PDF/DOC/DOCX imposés par Supabase lui-même.
 5. **En-têtes de sécurité** → `next.config.ts` (Landed ne peut pas être affiché
@@ -659,8 +664,8 @@ ne débordent plus (noms longs coupés). Page : un tableau large défile dans so
 **Partie « Offres » : abandonnée** (décision d'Alexandre : partager une offre, c'est
 ajouter des concurrents). Ne pas la reproposer.
 
-Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
-(Resend) + suivi « déjà notifié », export des données, édition du profil.
+Prochaine étape : **Phase 13** (à définir) — par ex. suivi
+« déjà notifié », export des données, édition du profil.
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =
