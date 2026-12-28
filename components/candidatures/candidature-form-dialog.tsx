@@ -388,10 +388,12 @@ export function CandidatureFormDialog({
     >
       <DialogContent
         className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
-        // Échap dans le mini-champ « nouveau dossier » ne ferme que ce champ.
+        // Pendant la saisie d'un nouveau dossier, Échap ne ferme que ce champ.
         onEscapeKeyDown={(e) => {
-          if (document.activeElement?.id === "nouveauDossier")
-            e.preventDefault();
+          if (!creationDossierOuverte) return;
+          e.preventDefault();
+          setCreationDossierOuverte(false);
+          setNouveauDossierNom("");
         }}
       >
         <DialogHeader className="px-6 pt-6 pb-4">

@@ -17,12 +17,14 @@ import {
   adressesRecherchables,
   dernieresReceptions,
   obtenirJetonAcces,
+  gmailConfigure,
 } from "@/lib/gmail/google";
 import { json, noterErreur, utilisateurConnecte } from "@/lib/gmail/reponses";
 
 export async function GET() {
   const { supabase, userId } = await utilisateurConnecte();
   if (!userId) return json({ etat: "erreur" }, 401);
+  if (!gmailConfigure()) return json({ etat: "non_connecte" });
 
   try {
     const connexion = await lireConnexion(userId);

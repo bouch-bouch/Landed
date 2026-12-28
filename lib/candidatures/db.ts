@@ -138,13 +138,19 @@ function candidatureVersLigne(donnees: Partial<CandidatureSansId>) {
 // Ne garde que les champs réellement modifiés. On n'enregistre que ceux-là :
 // renvoyer toute la candidature effacerait ce qui a été changé entre-temps
 // ailleurs (autre onglet, remplacement d'un CV depuis Profil…).
+//
+// « dejaEnvoyes » : champs d'un essai précédent en échec. La base les a
+// peut-être reçus malgré tout (réponse perdue) : on les renvoie toujours.
 export function champsModifies(
   avant: CandidatureSansId,
   apres: CandidatureSansId,
+  dejaEnvoyes: ReadonlySet<string>,
 ): Partial<CandidatureSansId> {
   return Object.fromEntries(
     CHAMPS.filter(
-      (champ) => JSON.stringify(avant[champ]) !== JSON.stringify(apres[champ]),
+      (champ) =>
+        dejaEnvoyes.has(champ) ||
+        JSON.stringify(avant[champ]) !== JSON.stringify(apres[champ]),
     ).map((champ) => [champ, apres[champ]]),
   );
 }

@@ -28,10 +28,6 @@ import { STATUTS_TERMINES } from "@/lib/candidatures/types";
 // c'est une tâche d'envoi d'emails, pas une page.
 export const dynamic = "force-dynamic";
 
-// Statuts « terminés » pour lesquels on NE relance plus (Accepté / Refusé /
-// Abandonné) — même règle que le filtre « Relances à faire » de l'app.
-const SET_TERMINES = new Set<string>(STATUTS_TERMINES);
-
 // Nombre de candidatures lues à la fois, et de lignes au maximum dans un email.
 const TAILLE_PAGE = 1000;
 const NB_LIGNES_EMAIL = 50;
@@ -45,10 +41,8 @@ function noterErreur(etape: string, code: unknown): void {
 
 // Forme (minimale) d'une candidature telle qu'on la lit ici en base.
 type LigneRelance = {
-  user_id: string;
   entreprise: string;
   poste: string | null;
-  statut: string;
   prochaine_action: string | null;
   date_prochaine_action: string | null;
 };
@@ -77,17 +71,11 @@ function formaterDateFr(iso: string): string {
 // (#D97706). On reste volontairement simple (compatible boîtes mail).
 function construireEmailHtml(
   relances: LigneRelance[],
+  compte: number, // Total, y compris les relances non listées
   lienApp: string,
 ): string {
-  // Une ligne de tableau par relance : Entreprise — Poste — Date — Action, des
-  // plus anciennes aux plus récentes.
-  const lignes = [...relances]
-    .sort((a, b) =>
-      (a.date_prochaine_action ?? "").localeCompare(
-        b.date_prochaine_action ?? "",
-      ),
-    )
-    .slice(0, NB_LIGNES_EMAIL)
+  // Une ligne de tableau par relance : Entreprise — Poste — Date — Action.
+  const lignes = relances
     .map((r) => {
       const entreprise = echapperHtml(r.entreprise || "—");
       const poste = echapperHtml(r.poste || "—");
@@ -107,10 +95,9 @@ function construireEmailHtml(
     })
     .join("");
 
-  const compte = relances.length;
   const suite =
-    compte > NB_LIGNES_EMAIL
-      ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">Et ${compte - NB_LIGNES_EMAIL} de plus dans Landed.</p>`
+    compte > relances.length
+      ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">Et ${compte - relances.length} de plus dans Landed.</p>`
       : "";
   const motCompte =
     compte > 1 ? `${compte} relances` : `${compte} relance`;
@@ -191,24 +178,30 @@ export async function GET(request: Request) {
 
   const aujourdhui = dateDuJourISO();
 
-  // --- 4. Récupération des relances « à faire » ---------------------------
-  // On ne prend que les candidatures avec une date de relance renseignée et
-  // dont la date est aujourd'hui ou passée, hors statuts terminés.
-  //
-  // Supabase limite le nombre de lignes par réponse (1000 par défaut) : on lit
-  // donc page par page, sinon des utilisateurs seraient oubliés sans erreur.
-  const relances: LigneRelance[] = [];
-  for (let lues = 0; ; ) {
-    const { data, error } = await supabaseAdmin
+  // Relances d'aujourd'hui ou passées, hors statuts terminés (Accepté / Refusé /
+  // Abandonné) — même règle que dans l'app.
+  const relancesDues = (colonnes: string) =>
+    supabaseAdmin
       .from("candidatures")
-      .select(
-        "user_id, entreprise, poste, statut, prochaine_action, date_prochaine_action",
-      )
+      .select(colonnes)
       .not("date_prochaine_action", "is", null)
       .lte("date_prochaine_action", aujourdhui)
-      .not("statut", "in", `("${STATUTS_TERMINES.join('","')}")`)
+      .not("statut", "in", `("${STATUTS_TERMINES.join('","')}")`);
+
+  // --- 4. Qui a des relances à faire, et combien ? -------------------------
+  // Supabase limite le nombre de lignes par réponse (1000 par défaut) : on lit
+  // page par page, en repartant du dernier identifiant lu, sinon des
+  // utilisateurs seraient oubliés sans erreur. Aucun texte n'est lu ici : les
+  // données d'un seul compte ne doivent pas pouvoir bloquer les autres.
+  const parUtilisateur = new Map<string, number>();
+  let relancesTrouvees = 0;
+  let dernierId = "00000000-0000-0000-0000-000000000000";
+  for (;;) {
+    const { data, error } = await relancesDues("id, user_id")
+      .gt("id", dernierId)
       .order("id")
-      .range(lues, lues + TAILLE_PAGE - 1);
+      .limit(TAILLE_PAGE)
+      .overrideTypes<{ id: string; user_id: string }[], { merge: false }>();
 
     if (error) {
       noterErreur("Lecture des candidatures", error.code);
@@ -218,19 +211,10 @@ export async function GET(request: Request) {
       );
     }
     if (data.length === 0) break;
-    lues += data.length;
-
-    // Filtre de sécurité en JS : on retire les candidatures terminées
-    // (Accepté / Refusé / Abandonné) — même règle que dans l'app.
-    relances.push(...data.filter((ligne) => !SET_TERMINES.has(ligne.statut)));
-  }
-
-  // --- 5. Regroupement par utilisateur ------------------------------------
-  const parUtilisateur = new Map<string, LigneRelance[]>();
-  for (const ligne of relances) {
-    const liste = parUtilisateur.get(ligne.user_id) ?? [];
-    liste.push(ligne);
-    parUtilisateur.set(ligne.user_id, liste);
+    dernierId = data[data.length - 1].id;
+    relancesTrouvees += data.length;
+    for (const { user_id } of data)
+      parUtilisateur.set(user_id, (parUtilisateur.get(user_id) ?? 0) + 1);
   }
 
   // Cas vide : aucune relance due nulle part → on s'arrête proprement.
@@ -252,8 +236,23 @@ export async function GET(request: Request) {
   let emailsEnvoyes = 0;
   const erreurs: string[] = [];
 
-  for (const [userId, listeRelances] of parUtilisateur) {
+  for (const [userId, compte] of parUtilisateur) {
     try {
+      // Ses relances les plus anciennes d'abord.
+      const { data: relances, error: erreurRelances } = await relancesDues(
+        "entreprise, poste, prochaine_action, date_prochaine_action",
+      )
+        .eq("user_id", userId)
+        .order("date_prochaine_action")
+        .limit(NB_LIGNES_EMAIL)
+        .overrideTypes<LigneRelance[], { merge: false }>();
+      if (erreurRelances) {
+        noterErreur("Lecture des relances", erreurRelances.code);
+        erreurs.push(`Relances illisibles pour l'utilisateur ${userId}`);
+        continue;
+      }
+      if (relances.length === 0) continue; // Traitées entre-temps
+
       // Récupère l'email de l'utilisateur via l'API admin de Supabase.
       const { data: utilisateur, error: erreurUser } =
         await supabaseAdmin.auth.admin.getUserById(userId);
@@ -271,7 +270,7 @@ export async function GET(request: Request) {
         from: "Landed <onboarding@resend.dev>",
         to: email,
         subject: "Tes relances à faire aujourd'hui — Landed",
-        html: construireEmailHtml(listeRelances, lienApp),
+        html: construireEmailHtml(relances, compte, lienApp),
       });
 
       if (erreurEnvoi) {
@@ -294,7 +293,7 @@ export async function GET(request: Request) {
   // --- 7. Réponse JSON courte (vérifiable depuis le navigateur) -----------
   return Response.json({
     message: "Traitement terminé.",
-    relancesTrouvees: relances.length,
+    relancesTrouvees,
     utilisateursConcernes: parUtilisateur.size,
     emailsEnvoyes,
     ...(erreurs.length > 0 ? { erreurs } : {}),

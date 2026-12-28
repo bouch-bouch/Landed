@@ -435,7 +435,7 @@ ajouté. Cliquer dessus ouvre la candidature.
 
 **On n'enregistre que les champs modifiés.** Aucun SQL. `modifier` (magasin) reçoit
 seulement ce qui change : le statut pour le Kanban, `champsModifies` pour le
-formulaire. **Ne jamais renvoyer toute la candidature** : cela effacerait ce qui a été
+formulaire (plus les champs d'un essai précédent en échec). **Ne jamais renvoyer toute la candidature** : cela effacerait ce qui a été
 changé entre-temps dans un autre onglet, ou le CV remplacé depuis Profil.
 
 **Échecs visibles (plus d'erreur silencieuse).** Aucun SQL. Réalisé :
@@ -597,8 +597,9 @@ cascade », et tout nouveau stockage ajouté à `lib/compte/suppression.ts`.**
    dans une page d'un autre site).
 6. **Installation sans Gmail** : `gmailConfigure()` (`lib/gmail/google.ts`)
    masque la section du Profil et les échanges si les variables Google manquent.
-7. **Rappels** : lecture page par page (Supabase renvoie 1000 lignes au plus par
-   réponse, sans erreur) et 50 relances au maximum par email.
+7. **Rappels** : on lit d'abord QUI a des relances, page par page (Supabase
+   renvoie 1000 lignes au plus par réponse, sans erreur), puis au maximum 50
+   relances par personne : un compte ne peut pas bloquer ceux des autres.
 8. **Captures** → `docs/captures/`, toujours avec des données inventées.
 
 **Corrections d'affichage.** Formulaire : les lignes « Dossier » et « CV utilisé »

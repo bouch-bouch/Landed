@@ -81,7 +81,7 @@ Ouvrir **http://localhost:3000** et créer un compte **avec la même adresse ema
 compte Supabase** : par défaut, Supabase n'envoie l'email de confirmation qu'à celle-ci
 (2 emails par heure au maximum). Cliquer sur le lien reçu, puis se connecter. Pour utiliser
 une autre adresse, désactiver **Confirm email** dans **Authentication → Sign In /
-Providers → Email**.
+Providers → Email** (seulement si les inscriptions sont ensuite fermées, voir plus bas).
 
 ## Mettre en ligne
 

@@ -35,7 +35,13 @@ const MESSAGES = {
     "La suppression n'a pas pu être confirmée. Rechargez la page : si votre compte est toujours là, recommencez.",
 };
 
-export function SuppressionCompte({ email }: { email: string }) {
+export function SuppressionCompte({
+  email,
+  gmail,
+}: {
+  email: string;
+  gmail: boolean; // Faux si l'installation ne propose pas Gmail
+}) {
   const [ouvert, setOuvert] = useState(false);
   const [saisie, setSaisie] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -117,11 +123,13 @@ export function SuppressionCompte({ email }: { email: string }) {
               <ul className="list-disc space-y-1 pl-5 text-left text-sm text-foreground marker:text-primary">
                 <li>vos candidatures, leurs contacts et leurs notes ;</li>
                 <li>vos dossiers ;</li>
-                <li>vos fichiers CV ;</li>
-                <li>
-                  l&apos;accès à Gmail, s&apos;il est connecté. Vos emails ne
-                  sont pas touchés.
-                </li>
+                <li>vos fichiers CV{gmail ? " ;" : "."}</li>
+                {gmail && (
+                  <li>
+                    l&apos;accès à Gmail, s&apos;il est connecté. Vos emails ne
+                    sont pas touchés.
+                  </li>
+                )}
               </ul>
             </AlertDialogHeader>
 

@@ -22,7 +22,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -87,6 +87,8 @@ export function CandidaturesView() {
   const [formOpen, setFormOpen] = useState(false);
   const [candidatureEnCours, setCandidatureEnCours] =
     useState<Candidature | null>(null);
+  // Champs envoyés lors d'un enregistrement en échec (voir « enregistrer »).
+  const champsDejaEnvoyes = useRef(new Set<string>());
 
   // Message affiché en haut de page quand une action (suppression, glisser-
   // déposer) a échoué. Les échecs du formulaire s'affichent dans celui-ci.
@@ -231,18 +233,26 @@ export function CandidaturesView() {
   }
 
   function ouvrirModification(candidature: Candidature) {
+    champsDejaEnvoyes.current = new Set();
     setCandidatureEnCours(candidature);
     setFormOpen(true);
   }
 
-  // Renvoie la promesse : le formulaire attend le résultat avant de se fermer.
-  function enregistrer(donnees: CandidatureSansId): Promise<void> {
-    return candidatureEnCours
-      ? modifier(
-          candidatureEnCours.id,
-          champsModifies(candidatureEnCours, donnees),
-        )
-      : ajouter(donnees);
+  // Le formulaire attend le résultat avant de se fermer. On n'enregistre que les
+  // champs modifiés, plus ceux d'un éventuel essai précédent en échec.
+  async function enregistrer(donnees: CandidatureSansId): Promise<void> {
+    if (!candidatureEnCours) return ajouter(donnees);
+    const champs = champsModifies(
+      candidatureEnCours,
+      donnees,
+      champsDejaEnvoyes.current,
+    );
+    try {
+      await modifier(candidatureEnCours.id, champs);
+    } catch (e) {
+      Object.keys(champs).forEach((c) => champsDejaEnvoyes.current.add(c));
+      throw e;
+    }
   }
 
   async function confirmerSuppression() {

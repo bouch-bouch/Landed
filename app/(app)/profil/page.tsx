@@ -31,7 +31,9 @@ export default async function ProfilPage({
       {gmailConfigure() && (
         <Connexions retour={typeof gmail === "string" ? gmail : null} />
       )}
-      {user?.email && <SuppressionCompte email={user.email} />}
+      {user?.email && (
+        <SuppressionCompte email={user.email} gmail={gmailConfigure()} />
+      )}
     </>
   );
 }
