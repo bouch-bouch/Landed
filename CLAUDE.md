@@ -607,7 +607,20 @@ cascade », et tout nouveau stockage ajouté à `lib/compte/suppression.ts`.**
 ne débordent plus (noms longs coupés). Page : un tableau large défile dans son cadre
 (`md:min-w-0` dans `app-shell.tsx`). Boutons de suppression réellement rouges
 (`alert-dialog.tsx`). Date par défaut d'une candidature : date locale, et non UTC.
-**Le téléphone n'est pas encore pris en charge** (barre latérale fixe).
+
+**Version téléphone (écran de moins de 768 px).** Aucun SQL. Réalisé :
+
+1. **Navigation** → `components/layout/sidebar.tsx` : barre en haut avec un bouton
+   « menu » qui ouvre à gauche le même contenu que la barre latérale (`contenu`,
+   écrit une seule fois).
+2. **Liste** → `components/candidatures/cartes-telephone.tsx` remplace le tableau par
+   des cartes. **Toute information ajoutée au tableau doit l'être aussi ici.** Pas de
+   sélection multiple sur téléphone.
+3. **Kanban** : un geste rapide fait défiler, un appui long (250 ms) prend la carte.
+4. **Taille tactile** : boutons et champs d'au moins 40 px sur écran tactile
+   (`app/globals.css`, `pointer: coarse`).
+5. **`useTelephone()`** (`lib/ecran.ts`) : seulement quand l'affichage change
+   vraiment ; sinon, classes `md:`.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.

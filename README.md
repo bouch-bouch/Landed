@@ -29,7 +29,7 @@ Supabase. The interface and documentation are in French.*
 - **Vos données** : chaque utilisateur n'accède qu'aux siennes et peut supprimer son
   compte avec tout son contenu.
 
-L'application est pensée pour un ordinateur ; elle n'est pas encore adaptée au téléphone.
+L'application s'utilise sur ordinateur comme sur téléphone, dans le navigateur.
 
 ## Installer sa propre version
 

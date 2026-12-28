@@ -146,4 +146,18 @@
   h4 {
     font-family: var(--font-heading);
   }
+  /* Écran tactile : boutons (data-variant + data-size) et champs assez grands
+     pour le doigt */
+  @media (pointer: coarse) {
+    [data-variant][data-size],
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-slot="dropdown-menu-item"],
+    [data-slot="select-item"] {
+      min-height: 2.5rem;
+    }
+    [data-variant][data-size^="icon"] {
+      min-width: 2.5rem;
+    }
+  }
 }

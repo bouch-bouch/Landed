@@ -11,6 +11,8 @@
 //          au survol pour renommer ou supprimer.
 //   4. En pied : email connecté + bouton de déconnexion.
 //
+// Sur téléphone, le même contenu s'ouvre depuis un bouton « menu » en haut.
+//
 // Le filtre de la page Candidatures est piloté par l'URL :
 //   /candidatures                → toutes
 //   /candidatures?dossier=<uuid> → un dossier précis
@@ -26,12 +28,14 @@ import {
   Folder,
   Layers,
   LogOut,
+  Menu,
   MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
+import { Dialog } from "radix-ui";
 import { navItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -69,6 +73,9 @@ export function Sidebar({ email }: { email: string }) {
   // Accès aux dossiers et aux candidatures (resynchronisation après suppression).
   const { dossiers, ajouter, renommer, supprimer } = useDossiers();
   const { recharger: rechargerCandidatures } = useCandidatures();
+
+  // Menu ouvert ou non (téléphone uniquement).
+  const [menuOuvert, setMenuOuvert] = useState(false);
 
   // États locaux pour la création et l'édition de dossiers.
   const [creationOuverte, setCreationOuverte] = useState(false);
@@ -174,8 +181,9 @@ export function Sidebar({ email }: { email: string }) {
     );
   }
 
-  return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
+  // Contenu commun à la barre latérale (ordinateur) et au menu (téléphone).
+  const contenu = (
+    <>
       {/* En-tête : nom du projet */}
       <div className="px-6 py-7">
         <Link
@@ -357,14 +365,17 @@ export function Sidebar({ email }: { email: string }) {
 
                     {/* Menu « … » discret, visible au survol de la ligne
                         (toujours visible quand le menu est ouvert) */}
-                    <DropdownMenu>
+                    {/* « modal={false} » : sinon, au doigt, ouvrir ce menu
+                        fermait aussitôt celui de gauche. */}
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Actions du dossier ${dossier.nom}`}
-                          className="opacity-0 group-hover/dossier:opacity-100 aria-expanded:opacity-100 focus-visible:opacity-100"
+                          // Pas de survol sur un écran tactile : toujours visible.
+                          className="opacity-0 pointer-coarse:opacity-100 group-hover/dossier:opacity-100 aria-expanded:opacity-100 focus-visible:opacity-100"
                         >
                           <MoreHorizontal className="size-4 text-muted-foreground" />
                         </Button>
@@ -413,6 +424,64 @@ export function Sidebar({ email }: { email: string }) {
           Se déconnecter
         </Button>
       </div>
+    </>
+  );
+
+  return (
+    <>
+      {/* Téléphone : barre en haut de l'écran, avec un menu qui s'ouvre à gauche */}
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 md:hidden">
+        <Dialog.Root open={menuOuvert} onOpenChange={setMenuOuvert}>
+          <Dialog.Trigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Ouvrir le menu">
+              <Menu className="size-5" />
+            </Button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            {/* Toucher à côté ferme le menu. Le réglage par défaut
+                (« onInteractOutside ») le fermait aussi en validant la
+                suppression d'un dossier. */}
+            <Dialog.Overlay
+              onClick={() => setMenuOuvert(false)}
+              className="fixed inset-0 z-50 bg-black/20 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 md:hidden"
+            />
+            <Dialog.Content
+              aria-describedby={undefined}
+              onInteractOutside={(e) => e.preventDefault()}
+              // Un lien touché ferme le menu.
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("a"))
+                  setMenuOuvert(false);
+              }}
+              className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-sidebar shadow-lg outline-none duration-150 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left md:hidden"
+            >
+              <Dialog.Title className="sr-only">Menu</Dialog.Title>
+              {contenu}
+              <Dialog.Close asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Fermer le menu"
+                  className="absolute top-6 right-3"
+                >
+                  <X className="size-5 text-muted-foreground" />
+                </Button>
+              </Dialog.Close>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <Link
+          href="/"
+          className="font-heading text-xl font-semibold tracking-tight text-foreground"
+        >
+          Landed
+        </Link>
+      </header>
+
+      {/* Ordinateur : barre latérale fixe à gauche */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+        {contenu}
+      </aside>
 
       {/* Confirmation avant suppression d'un dossier --------------------- */}
       <AlertDialog
@@ -441,6 +510,6 @@ export function Sidebar({ email }: { email: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </aside>
+    </>
   );
 }

@@ -160,7 +160,7 @@ export function Connexions({ retour }: { retour: string | null }) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
             {echec && (
               <Button variant="outline" size="sm" onClick={reessayer}>
                 <RefreshCw className="size-4" />

@@ -237,6 +237,8 @@ export function BarreOutilsCandidatures({
           size="icon-sm"
           onClick={onToggleSens}
           disabled={champTri === null}
+          // Téléphone : masqué tant qu'il ne sert à rien, pour gagner une ligne.
+          className={cn(champTri === null && "max-sm:hidden")}
           aria-label={
             sensTri === "asc" ? "Tri croissant" : "Tri décroissant"
           }

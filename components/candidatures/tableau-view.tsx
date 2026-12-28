@@ -23,10 +23,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CartesTelephone } from "@/components/candidatures/cartes-telephone";
 import { StatutBadge } from "@/components/candidatures/statut-badge";
 import { NouvelleReponseBadge } from "@/components/candidatures/nouvelle-reponse-badge";
 import { RelanceBadge } from "@/components/candidatures/relance-badge";
 import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
+import { useTelephone } from "@/lib/ecran";
 import { cn } from "@/lib/utils";
 import type { Candidature } from "@/lib/candidatures/types";
 
@@ -85,10 +87,26 @@ export function TableauView({
   onModifier,
   onSupprimer,
 }: Props) {
+  // Téléphone : des cartes à la place du tableau, trop large. Les messages
+  // « Chargement » et « Aucune candidature » restent ceux du tableau.
+  const telephone = useTelephone();
+  if (telephone && pretes && candidatures.length > 0) {
+    return (
+      <CartesTelephone
+        candidatures={candidatures}
+        nomParDossierId={nomParDossierId}
+        aujourdhui={aujourdhui}
+        formaterDate={formaterDate}
+        onModifier={onModifier}
+        onSupprimer={onSupprimer}
+      />
+    );
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <Table>
-        <TableHeader>
+        <TableHeader className={cn(telephone && "hidden")}>
           <TableRow>
             {/* Case « Tout sélectionner » : ne sélectionne QUE les
                 candidatures actuellement affichées (filtrées par dossier). */}
@@ -115,7 +133,7 @@ export function TableauView({
             <TableRow>
               <TableCell
                 colSpan={colonnes.length + 2}
-                className="py-16 text-center text-sm text-muted-foreground"
+                className="px-4 py-16 text-center text-sm whitespace-normal text-muted-foreground"
               >
                 Chargement…
               </TableCell>
@@ -127,7 +145,7 @@ export function TableauView({
             <TableRow>
               <TableCell
                 colSpan={colonnes.length + 2}
-                className="py-16 text-center text-sm text-muted-foreground"
+                className="px-4 py-16 text-center text-sm whitespace-normal text-muted-foreground"
               >
                 {totalCandidatures === 0
                   ? "Aucune candidature pour le moment. Cliquez sur « Ajouter une candidature » pour commencer."

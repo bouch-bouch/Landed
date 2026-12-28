@@ -436,7 +436,7 @@ export function ProfilView() {
                 <button
                   type="button"
                   onClick={() => setAjoutOuvert(true)}
-                  className="inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:py-2.5"
                 >
                   <Plus className="size-4" />
                   Ajouter une autre version
@@ -660,7 +660,7 @@ function CarteCv({
       </div>
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
         <Button
           type="button"
           variant="outline"

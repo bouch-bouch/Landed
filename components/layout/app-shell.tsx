@@ -1,7 +1,8 @@
 // =========================================================================
 // AppShell — enveloppe générale de l'application
 // -------------------------------------------------------------------------
-// Place la barre latérale à gauche et la zone de contenu à droite.
+// Place la barre latérale à gauche et la zone de contenu à droite. Sur
+// téléphone, une barre avec un menu prend place au-dessus du contenu.
 // Toutes les pages sont affichées dans la zone de contenu (« children »).
 // =========================================================================
 
@@ -15,14 +16,14 @@ export function AppShell({
   email: string; // Email de l'utilisateur connecté (affiché dans la barre latérale)
 }) {
   return (
-    <div className="flex min-h-screen">
-      {/* Barre latérale fixe à gauche */}
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Barre latérale à gauche (téléphone : menu en haut) */}
       <Sidebar email={email} />
 
       {/* Zone de contenu principale (les pages s'affichent ici) */}
       {/* « min-w-0 » : un tableau large défile dans son cadre au lieu d'élargir
           toute la page et de pousser les boutons hors de l'écran. */}
-      <main className="flex-1 px-10 py-10 md:min-w-0">
+      <main className="w-full min-w-0 flex-1 px-4 py-6 md:w-auto md:px-10 md:py-10">
         {/* On limite la largeur du contenu pour un rendu aéré et éditorial */}
         <div className="mx-auto max-w-5xl">{children}</div>
       </main>

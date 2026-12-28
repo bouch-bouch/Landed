@@ -354,7 +354,9 @@ export function CandidaturesView() {
             <VueToggle vueActuelle={vueParam} hrefVers={lienVers} />
             <Button onClick={ouvrirAjout}>
               <Plus className="size-4" />
-              Ajouter une candidature
+              <span>
+                Ajouter<span className="max-sm:sr-only"> une candidature</span>
+              </span>
             </Button>
           </div>
         }
@@ -579,7 +581,7 @@ function BoutonVue({
     <Link
       href={href}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm transition-colors",
+        "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm transition-colors pointer-coarse:py-2",
         actif
           ? "bg-primary text-primary-foreground"
           : "text-foreground/70 hover:bg-muted hover:text-foreground",

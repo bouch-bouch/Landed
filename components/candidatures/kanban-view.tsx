@@ -16,7 +16,8 @@ import { useState } from "react";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -72,9 +73,12 @@ export function KanbanView({
   // Sensor : un drag ne se déclenche qu'après 8 px de déplacement.
   // → un simple clic (sans bouger) ouvre le formulaire d'édition,
   // → un vrai mouvement déclenche le drag.
+  // Au doigt, il faut d'abord appuyer un instant : un geste rapide sert à faire
+  // défiler le board.
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 8 },
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 8 },
     }),
   );
 
@@ -252,7 +256,8 @@ function CarteDraggable({
       {...listeners}
       onClick={onClick}
       // On gère le focus visible nous-mêmes (Radix attributs incluent tabIndex).
-      className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+      // « select-none » : un appui long déplace la carte, sans sélectionner le texte.
+      className="touch-manipulation rounded-md select-none [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
     >
       <Carte
         candidature={candidature}
