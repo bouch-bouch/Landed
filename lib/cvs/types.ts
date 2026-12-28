@@ -43,6 +43,13 @@ export const TYPES_MIME_AUTORISES = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
 ] as const;
 
+// Type déduit de l'extension, quand le navigateur ne le fournit pas.
+export const TYPE_MIME_PAR_EXTENSION: Record<string, string> = {
+  pdf: TYPES_MIME_AUTORISES[0],
+  doc: TYPES_MIME_AUTORISES[1],
+  docx: TYPES_MIME_AUTORISES[2],
+};
+
 // Valeur de l'attribut « accept » d'un champ <input type="file"> (filtre la
 // fenêtre de sélection du système).
 export const ACCEPT_FICHIER = ".pdf,.doc,.docx";

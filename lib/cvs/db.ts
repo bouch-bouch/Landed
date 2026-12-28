@@ -18,6 +18,7 @@ import { creerClientNavigateur } from "@/lib/supabase/client";
 import {
   EXTENSIONS_AUTORISEES,
   TAILLE_MAX_OCTETS,
+  TYPE_MIME_PAR_EXTENSION,
   TYPES_MIME_AUTORISES,
   type Cv,
 } from "./types";
@@ -125,13 +126,16 @@ export async function uploaderCv(
   const identifiantFichier = crypto.randomUUID();
   const chemin = `${userId}/${identifiantFichier}.${extension}`;
 
+  // Certains navigateurs ne donnent pas le type du fichier : on le déduit de
+  // l'extension (déjà vérifiée), car le stockage peut refuser un type inconnu.
+  const typeMime =
+    fichier.type || TYPE_MIME_PAR_EXTENSION[extension] || undefined;
+  const contenu = fichier.slice(0, fichier.size, typeMime);
+
   // 1 + 2) Envoi du fichier dans le bucket privé.
   const { error: erreurUpload } = await supabase.storage
     .from(BUCKET)
-    .upload(chemin, fichier, {
-      contentType: fichier.type || undefined,
-      upsert: false,
-    });
+    .upload(chemin, contenu, { contentType: typeMime, upsert: false });
   if (erreurUpload) throw erreurUpload;
 
   // 3) Enregistrement de la ligne décrivant le CV.
@@ -142,7 +146,7 @@ export async function uploaderCv(
       file_name: fichier.name,
       storage_path: chemin,
       file_size: fichier.size,
-      mime_type: fichier.type || null,
+      mime_type: typeMime ?? null,
       is_primary: principal,
     })
     .select("*")

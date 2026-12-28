@@ -171,6 +171,37 @@ export async function majCandidature(
   return ligneVersCandidature(data as LigneBdd);
 }
 
+// --- Lien entre candidatures et CV ----------------------------------------
+
+// Candidatures qui utilisent un CV donné (pour prévenir avant de le remplacer
+// ou de le supprimer). Lues en base, et non dans la liste affichée, qui peut
+// dater si l'app est ouverte dans deux onglets.
+export async function listerCandidaturesUtilisantCv(
+  cvId: string,
+): Promise<{ id: string; entreprise: string }[]> {
+  const supabase = creerClientNavigateur();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("id, entreprise")
+    .eq("cv_id", cvId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+// Associe à un nouveau CV toutes les candidatures qui utilisaient l'ancien.
+export async function changerCvDesCandidatures(
+  ancienCvId: string,
+  nouveauCvId: string,
+): Promise<void> {
+  const supabase = creerClientNavigateur();
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ cv_id: nouveauCvId })
+    .eq("cv_id", ancienCvId);
+  if (error) throw error;
+}
+
 // Supprime une candidature.
 export async function supprimerCandidature(id: string): Promise<void> {
   const supabase = creerClientNavigateur();

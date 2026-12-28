@@ -10,6 +10,9 @@
 // Stockage : fichier dans le bucket privé « cv », ligne dans la table « cvs »
 // (voir lib/cvs/db.ts). Téléchargement via lien signé temporaire. Suppression
 // du fichier ET de la ligne.
+//
+// Avant de remplacer ou de supprimer un CV, on regarde quelles candidatures
+// l'utilisent : elles perdraient sinon leur CV sans prévenir.
 // =========================================================================
 
 "use client";
@@ -50,6 +53,11 @@ import {
   validerFichier,
 } from "@/lib/cvs/db";
 import { ACCEPT_FICHIER, trouverCvPrincipal, type Cv } from "@/lib/cvs/types";
+import {
+  changerCvDesCandidatures,
+  listerCandidaturesUtilisantCv,
+} from "@/lib/candidatures/db";
+import { useCandidatures } from "@/lib/candidatures/store";
 
 // --- Petits utilitaires d'affichage ---------------------------------------
 
@@ -73,7 +81,32 @@ function dateLisible(iso: string): string {
   }
 }
 
+// « Maison Verdier, Orbite Conseil et 2 autres » : au plus trois noms, sans doublon.
+function listeLisible(noms: string[]): string {
+  const uniques = [...new Set(noms)];
+  const affiches =
+    uniques.length > 3
+      ? [...uniques.slice(0, 2), `${uniques.length - 2} autres`]
+      : uniques;
+  return new Intl.ListFormat("fr").format(affiches);
+}
+
+// « 1 candidature (Orbite Conseil) ».
+function candidaturesLisibles(entreprises: string[]): string {
+  const n = entreprises.length;
+  return `${n} candidature${n > 1 ? "s" : ""} (${listeLisible(entreprises)})`;
+}
+
+// Ce qu'on fait de l'ancien CV une fois le nouveau envoyé :
+//   - "supprimer" : aucune candidature ne l'utilise, il disparaît ;
+//   - "garder"    : il passe dans « Autres versions », rien d'autre ne change ;
+//   - "partout"   : ses candidatures passent au nouveau CV, puis il disparaît.
+type SortAncienCv = "supprimer" | "garder" | "partout";
+
 export function ProfilView() {
+  // Pour resynchroniser les candidatures quand leur CV a changé en base.
+  const { recharger: rechargerCandidatures } = useCandidatures();
+
   // Liste des CV de l'utilisateur, état de chargement et messages d'erreur.
   const [cvs, setCvs] = useState<Cv[]>([]);
   const [chargement, setChargement] = useState(true);
@@ -89,8 +122,17 @@ export function ProfilView() {
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [labelAjout, setLabelAjout] = useState("");
 
-  // CV en attente de confirmation de suppression.
-  const [aSupprimer, setASupprimer] = useState<Cv | null>(null);
+  // CV en attente de confirmation (suppression ou remplacement), avec les
+  // entreprises des candidatures qui l'utilisent.
+  const [aSupprimer, setASupprimer] = useState<{
+    cv: Cv;
+    entreprises: string[];
+  } | null>(null);
+  const [aRemplacer, setARemplacer] = useState<{
+    ancien: Cv;
+    fichier: File;
+    entreprises: string[];
+  } | null>(null);
 
   // Champs <input type="file"> cachés, déclenchés par nos propres boutons.
   const refRemplacer = useRef<HTMLInputElement>(null);
@@ -131,11 +173,15 @@ export function ProfilView() {
 
   // Cœur de l'envoi : valide le fichier puis l'envoie.
   //   - principal : ce CV devient « Mon CV ».
-  //   - remplaceId : si fourni, l'ancien CV à supprimer après l'envoi
-  //                  (utilisé par « Remplacer »).
+  //   - remplace  : si fourni, l'ancien CV et ce qu'on en fait une fois le
+  //                 nouveau en place (utilisé par « Remplacer »).
   async function envoyer(
     fichier: File,
-    options: { label?: string; principal: boolean; remplace?: Cv | null },
+    options: {
+      label?: string;
+      principal: boolean;
+      remplace?: { ancien: Cv; sort: SortAncienCv };
+    },
   ) {
     setErreur("");
 
@@ -148,19 +194,13 @@ export function ProfilView() {
 
     setEnvoiEnCours(true);
     try {
-      await uploaderCv(fichier, options.label ?? "", options.principal);
-
-      // « Remplacer » : on supprime l'ancien CV une fois le nouveau en place.
-      if (options.remplace) {
-        try {
-          await supprimerCv(options.remplace);
-        } catch (e) {
-          console.error("Échec de la suppression de l'ancien CV :", e);
-          setErreur(
-            "Le nouveau CV est en place, mais l'ancien n'a pas pu être supprimé. Il reste dans « Autres versions ».",
-          );
-        }
-      }
+      const nouveau = await uploaderCv(
+        fichier,
+        options.label ?? "",
+        options.principal,
+      );
+      if (options.remplace)
+        await traiterAncienCv(options.remplace, nouveau.id);
 
       // On recharge la liste et on referme la zone d'ajout.
       await charger();
@@ -172,6 +212,84 @@ export function ProfilView() {
     } finally {
       setEnvoiEnCours(false);
     }
+  }
+
+  // Le nouveau CV est en place : on s'occupe de l'ancien. Tant que ses
+  // candidatures n'ont pas changé de CV, on ne le supprime surtout pas.
+  async function traiterAncienCv(
+    { ancien, sort }: { ancien: Cv; sort: SortAncienCv },
+    nouveauId: string,
+  ) {
+    if (sort === "garder") return;
+    if (sort === "partout") {
+      try {
+        await changerCvDesCandidatures(ancien.id, nouveauId);
+      } catch (e) {
+        console.error("Échec du changement de CV des candidatures :", e);
+        setErreur(
+          "Le nouveau CV est en place, mais vos candidatures utilisent encore l'ancien. Il reste dans « Autres versions ».",
+        );
+        return;
+      }
+    }
+    try {
+      await supprimerCv(ancien);
+    } catch (e) {
+      console.error("Échec de la suppression de l'ancien CV :", e);
+      setErreur(
+        "Le nouveau CV est en place, mais l'ancien n'a pas pu être supprimé. Il reste dans « Autres versions ».",
+      );
+    }
+    await rechargerCandidatures();
+  }
+
+  // Entreprises des candidatures qui utilisent ce CV, ou null si la vérification
+  // a échoué (un message est alors affiché et on ne va pas plus loin).
+  async function verifierUtilisation(cv: Cv): Promise<string[] | null> {
+    setErreur("");
+    setEnvoiEnCours(true);
+    try {
+      const liees = await listerCandidaturesUtilisantCv(cv.id);
+      return liees.map((c) => c.entreprise);
+    } catch (e) {
+      console.error("Échec de la recherche des candidatures liées :", e);
+      setErreur(
+        "Impossible de vérifier quelles candidatures utilisent ce CV. Rien n'a été modifié : réessayez.",
+      );
+      return null;
+    } finally {
+      setEnvoiEnCours(false);
+    }
+  }
+
+  // « Remplacer » : direct si aucune candidature n'utilise l'ancien CV, sinon
+  // on demande quoi en faire.
+  async function demanderRemplacement(ancien: Cv, fichier: File) {
+    const messageErreur = validerFichier(fichier);
+    if (messageErreur) {
+      setErreur(messageErreur);
+      return;
+    }
+    const entreprises = await verifierUtilisation(ancien);
+    if (!entreprises) return;
+    if (entreprises.length > 0) setARemplacer({ ancien, fichier, entreprises });
+    else
+      await envoyer(fichier, {
+        principal: true,
+        remplace: { ancien, sort: "supprimer" },
+      });
+  }
+
+  function confirmerRemplacement(sort: SortAncienCv) {
+    if (!aRemplacer) return;
+    const { ancien, fichier } = aRemplacer;
+    setARemplacer(null);
+    envoyer(fichier, { principal: true, remplace: { ancien, sort } });
+  }
+
+  async function demanderSuppression(cv: Cv) {
+    const entreprises = await verifierUtilisation(cv);
+    if (entreprises) setASupprimer({ cv, entreprises });
   }
 
   // Téléchargement : génère un lien signé temporaire puis déclenche le
@@ -195,12 +313,13 @@ export function ProfilView() {
   // Confirme et exécute la suppression d'un CV (fichier + ligne).
   async function confirmerSuppression() {
     if (!aSupprimer) return;
-    const cible = aSupprimer;
+    const { cv: cible, entreprises } = aSupprimer;
     setASupprimer(null);
     setErreur("");
     try {
       await supprimerCv(cible);
       await charger();
+      if (entreprises.length > 0) await rechargerCandidatures();
     } catch (e) {
       console.error("Échec de la suppression :", e);
       setErreur("La suppression a échoué. Réessayez plus tard.");
@@ -254,7 +373,7 @@ export function ProfilView() {
                 cv={cvPrincipal}
                 principal
                 onTelecharger={() => telecharger(cvPrincipal)}
-                onSupprimer={() => setASupprimer(cvPrincipal)}
+                onSupprimer={() => demanderSuppression(cvPrincipal)}
                 onRemplacer={() => refRemplacer.current?.click()}
                 envoiEnCours={envoiEnCours}
               />
@@ -266,12 +385,7 @@ export function ProfilView() {
                 className="hidden"
                 onChange={(e) => {
                   const fichier = e.target.files?.[0];
-                  if (fichier) {
-                    envoyer(fichier, {
-                      principal: true,
-                      remplace: cvPrincipal,
-                    });
-                  }
+                  if (fichier) demanderRemplacement(cvPrincipal, fichier);
                   // Réinitialise pour pouvoir re-sélectionner le même fichier.
                   e.target.value = "";
                 }}
@@ -302,7 +416,7 @@ export function ProfilView() {
                         cv={cv}
                         principal={false}
                         onTelecharger={() => telecharger(cv)}
-                        onSupprimer={() => setASupprimer(cv)}
+                        onSupprimer={() => demanderSuppression(cv)}
                         onRendrePrincipal={() => rendrePrincipal(cv)}
                         envoiEnCours={envoiEnCours}
                       />
@@ -413,11 +527,19 @@ export function ProfilView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer ce CV ?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="wrap-anywhere">
               {aSupprimer
-                ? `Le fichier « ${aSupprimer.fileName} » sera définitivement supprimé. Cette action est irréversible.`
+                ? `Le fichier « ${aSupprimer.cv.fileName} » sera définitivement supprimé. Cette action est irréversible.`
                 : ""}
             </AlertDialogDescription>
+            {aSupprimer && aSupprimer.entreprises.length > 0 && (
+              <p className="mt-1 text-sm wrap-anywhere text-foreground">
+                Il est utilisé par{" "}
+                {candidaturesLisibles(aSupprimer.entreprises)}. Rien d&apos;autre
+                ne sera supprimé, mais vous n&apos;y retrouverez plus le CV
+                envoyé.
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
@@ -426,6 +548,49 @@ export function ProfilView() {
               className="bg-danger text-white hover:bg-danger/90"
             >
               Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Remplacement d'un CV déjà utilisé : que devient l'ancien ? */}
+      <AlertDialog
+        open={aRemplacer !== null}
+        onOpenChange={(ouvert) => {
+          if (!ouvert) setARemplacer(null);
+        }}
+      >
+        <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Que faire de l&apos;ancien CV ?</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">
+              {aRemplacer
+                ? `« ${aRemplacer.ancien.fileName} » est utilisé par ${candidaturesLisibles(aRemplacer.entreprises)}.`
+                : ""}
+            </AlertDialogDescription>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-left text-sm text-foreground marker:text-primary">
+              <li>
+                <strong className="font-medium">Garder l&apos;ancien</strong> :
+                vos candidatures conservent le CV réellement envoyé. Le nouveau
+                servira pour les prochaines.
+              </li>
+              <li>
+                <strong className="font-medium">Remplacer partout</strong> : vos
+                candidatures passent au nouveau CV et l&apos;ancien est supprimé
+                définitivement.
+              </li>
+            </ul>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              variant="outline"
+              onClick={() => confirmerRemplacement("partout")}
+            >
+              Remplacer partout
+            </AlertDialogAction>
+            <AlertDialogAction onClick={() => confirmerRemplacement("garder")}>
+              Garder l&apos;ancien
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -537,6 +702,7 @@ function CarteCv({
           size="icon-sm"
           aria-label="Supprimer ce CV"
           onClick={onSupprimer}
+          disabled={envoiEnCours}
           className="text-muted-foreground hover:text-danger"
         >
           <Trash2 className="size-4" />
