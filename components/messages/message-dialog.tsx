@@ -282,38 +282,34 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
             rows={13}
             className="leading-relaxed"
           />
-          {aCompleter.length > 0 && (
-            <p className="text-xs wrap-anywhere text-[#B45309]">
-              À compléter avant l&apos;envoi : {aCompleter.join(", ")}
+        </div>
+      </div>
+
+      {/* Hors de la zone qui défile, pour rester visibles. */}
+      {aCompleter.length > 0 && (
+        <p className="px-6 pt-2 text-xs wrap-anywhere text-[#B45309]">
+          À compléter avant l&apos;envoi : {aCompleter.join(", ")}
+        </p>
+      )}
+      {/* Une fois le message parti, on propose de noter la suite. */}
+      {utilise && rappel && (
+        <div className="mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent/50 px-4 py-2.5 text-sm">
+          {note ? (
+            <p role="status">
+              Reporté dans la candidature. Pensez à l&apos;enregistrer.
             </p>
+          ) : (
+            <>
+              <p>Me rappeler dans {JOURS_RAPPEL} jours sans réponse ?</p>
+              <Button type="button" variant="outline" size="sm" onClick={noter}>
+                {cle === "relance" && valeurs.statut === "Postulé"
+                  ? "Oui, et passer en « Relancé »"
+                  : "Oui, noter le rappel"}
+              </Button>
+            </>
           )}
         </div>
-
-        {/* Une fois le message parti, on propose de noter la suite. */}
-        {utilise && rappel && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent/50 px-4 py-3 text-sm">
-            {note ? (
-              <p role="status">
-                Reporté dans la candidature. Pensez à l&apos;enregistrer.
-              </p>
-            ) : (
-              <>
-                <p>Me rappeler dans {JOURS_RAPPEL} jours sans réponse ?</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={noter}
-                >
-                  {cle === "relance" && valeurs.statut === "Postulé"
-                    ? "Oui, et passer en « Relancé »"
-                    : "Oui, noter le rappel"}
-                </Button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      )}
 
       {erreur && (
         <p

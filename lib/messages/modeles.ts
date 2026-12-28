@@ -102,7 +102,7 @@ export const MODELES = {
       texte: lettre(
         c,
         `Actuellement en [votre formation et votre école], je m'intéresse de près à ${c.entreprise} et plus particulièrement au poste « ${c.poste} ».`,
-        "Votre parcours m'a interpellé, notamment [un élément précis de son parcours]. Auriez-vous 15 minutes dans les prochains jours pour me parler de votre expérience et de votre équipe ?",
+        "Votre parcours a retenu mon attention, notamment [un élément précis de son parcours]. Auriez-vous 15 minutes dans les prochains jours pour me parler de votre expérience et de votre équipe ?",
         "Je m'adapte bien sûr à vos disponibilités. Merci d'avance pour votre aide.",
         "Bien cordialement,",
       ),
@@ -202,6 +202,10 @@ export function destinataires(
     .filter(({ nom, email }) => nom || email);
 }
 
+// Espaces insécables : ni guillemet ni « ? » seul en début ou en fin de ligne.
+const insecables = (texte: string) =>
+  texte.replace(/« /g, "«\u00a0").replace(/ (?=[»?:])/g, "\u00a0");
+
 export function redigerMessage(
   cle: CleModele,
   candidature: Pick<Candidature, "entreprise" | "poste" | "dateCandidature">,
@@ -221,7 +225,10 @@ export function redigerMessage(
       : "",
     aujourdhui,
   });
-  return { objet: objet.replace(/\s+/g, " "), texte };
+  return {
+    objet: insecables(objet.replace(/\s+/g, " ")),
+    texte: insecables(texte),
+  };
 }
 
 // Passages laissés entre crochets par le modèle, encore présents dans le texte.

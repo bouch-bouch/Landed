@@ -46,7 +46,11 @@ import {
   type TableauLu,
 } from "@/lib/candidatures/import";
 import { useCandidatures } from "@/lib/candidatures/store";
-import { STATUTS, type Candidature, type Statut } from "@/lib/candidatures/types";
+import {
+  STATUTS,
+  type Candidature,
+  type Statut,
+} from "@/lib/candidatures/types";
 import { useDossiers } from "@/lib/dossiers/store";
 import { decoderTexte, lireCsv } from "@/lib/tableur/csv";
 import type { Feuille } from "@/lib/tableur/xlsx";
@@ -210,7 +214,9 @@ function Contenu({
           >
             <FileSpreadsheet className="size-7 text-muted-foreground" />
             <span className="mt-3 font-medium">
-              {lecture ? "Lecture du fichier…" : "Choisir un fichier Excel ou CSV"}
+              {lecture
+                ? "Lecture du fichier…"
+                : "Choisir un fichier Excel ou CSV"}
             </span>
             <span className="mt-1 text-muted-foreground">
               ou le déposer ici
@@ -228,9 +234,10 @@ function Contenu({
             }}
           />
           <p className="mt-3 text-xs text-muted-foreground">
-            La première ligne doit contenir les titres des colonnes. Depuis Google
-            Sheets : Fichier → Télécharger → Microsoft Excel. Le fichier est lu sur
-            votre appareil ; seules les candidatures importées sont enregistrées.
+            La première ligne doit contenir les titres des colonnes. Depuis
+            Google Sheets : Fichier → Télécharger → Microsoft Excel. Le fichier
+            est lu sur votre appareil ; seules les candidatures importées sont
+            enregistrées.
           </p>
           {erreur && <MessageErreur className="mt-4">{erreur}</MessageErreur>}
         </div>
@@ -405,7 +412,8 @@ function Verification({
         <section>
           <h3 className="text-sm font-medium">Colonnes</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            À gauche, le champ de Landed ; à droite, la colonne de votre tableau.
+            À gauche, le champ de Landed ; à droite, la colonne de votre
+            tableau.
           </p>
           <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
             {CHAMPS_IMPORT.map((champ) => {
@@ -426,14 +434,18 @@ function Verification({
                     {champ === "entreprise" && " *"}
                   </Label>
                   <Select
-                    value={colonne === undefined ? AUCUNE_COLONNE : String(colonne)}
+                    value={
+                      colonne === undefined ? AUCUNE_COLONNE : String(colonne)
+                    }
                     onValueChange={(v) => v && choisirColonne(champ, v)}
                     disabled={enCours}
                   >
                     <SelectTrigger
                       id={`import-${champ}`}
                       className="w-40 min-w-0 shrink-0"
-                      aria-invalid={champ === "entreprise" && !colonneEntreprise}
+                      aria-invalid={
+                        champ === "entreprise" && !colonneEntreprise
+                      }
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -458,8 +470,8 @@ function Verification({
             {tropDeStatuts ? (
               <p className="mt-1 text-sm text-danger">
                 La colonne choisie contient {statutsDuFichier.length} valeurs
-                différentes : ce n&apos;est sans doute pas un statut. Choisissez-en
-                une autre, ou « Aucune ».
+                différentes : ce n&apos;est sans doute pas un statut.
+                Choisissez-en une autre, ou « Aucune ».
               </p>
             ) : (
               <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -472,7 +484,7 @@ function Verification({
                       htmlFor={`import-statut-${i}`}
                       className="min-w-0 flex-1 leading-snug font-normal wrap-anywhere"
                     >
-                      « {valeur} »
+                      «&nbsp;{valeur}&nbsp;»
                     </Label>
                     <Select
                       value={
@@ -482,7 +494,10 @@ function Verification({
                       }
                       onValueChange={(v) =>
                         v &&
-                        setStatutsChoisis((s) => ({ ...s, [valeur]: v as Statut }))
+                        setStatutsChoisis((s) => ({
+                          ...s,
+                          [valeur]: v as Statut,
+                        }))
                       }
                       disabled={enCours}
                     >
@@ -558,8 +573,8 @@ function Verification({
                 disabled={enCours}
                 className="mt-0.5"
               />
-              Ignorer {pluriel(nbPresentes, "candidature")} déjà dans Landed (même
-              entreprise, même poste)
+              Ignorer {pluriel(nbPresentes, "candidature")} déjà dans Landed
+              (même entreprise, même poste)
             </Label>
           )}
           {autresColonnes.length === 0 &&

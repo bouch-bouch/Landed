@@ -72,6 +72,12 @@ export default function ConfidentialitePage() {
           </li>
         </Liste>
         <p>
+          Si vous importez un tableau, le fichier est lu dans votre navigateur :
+          seules les candidatures que vous validez sont enregistrées. Le nom avec
+          lequel vous signez vos messages reste dans votre navigateur, jusqu&apos;à
+          votre déconnexion.
+        </p>
+        <p>
           Ces données servent uniquement à faire fonctionner Landed. Chaque
           utilisateur n&apos;accède qu&apos;aux siennes. Landed n&apos;utilise ni
           publicité ni outil de mesure d&apos;audience : ses cookies servent
@@ -201,7 +207,9 @@ export default function ConfidentialitePage() {
           invite à retirer l&apos;accès depuis votre compte Google.
         </p>
         <p>
-          Pour obtenir une copie ou une correction de vos données, ou si la
+          Pour garder une copie de vos candidatures, ouvrez la page Candidatures,
+          puis <strong>… → Exporter vers Excel</strong>. Pour obtenir une copie de
+          vos autres données ou une correction, ou si la
           suppression ne fonctionne pas, écrivez à <LienEmail /> depuis
           l&apos;adresse de votre compte. Vous recevrez une réponse sous un mois au
           maximum.
