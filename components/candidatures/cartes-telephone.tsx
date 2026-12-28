@@ -11,6 +11,7 @@
 import { ExternalLink, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NouvelleReponseBadge } from "@/components/candidatures/nouvelle-reponse-badge";
+import { ProchainEntretienBadge } from "@/components/candidatures/prochain-entretien-badge";
 import { RelanceBadge } from "@/components/candidatures/relance-badge";
 import { StatutBadge } from "@/components/candidatures/statut-badge";
 import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
@@ -75,6 +76,7 @@ export function CartesTelephone({
                   {precisions.join(" · ")}
                 </span>
               )}
+              <ProchainEntretienBadge candidature={candidature} />
               <NouvelleReponseBadge candidatureId={candidature.id} />
               {candidature.prochaineAction && (
                 <span className="mt-2 block wrap-anywhere text-foreground/80">

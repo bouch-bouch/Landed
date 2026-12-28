@@ -22,7 +22,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Plus, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -37,13 +37,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CandidatureFormDialog } from "@/components/candidatures/candidature-form-dialog";
+import { useFormulaireCandidature } from "@/components/candidatures/use-formulaire-candidature";
 import { EchecChargement } from "@/components/candidatures/echec-chargement";
 import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
 import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
 import { cn } from "@/lib/utils";
-import { champsModifies } from "@/lib/candidatures/db";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
 import { useNouvellesReponses } from "@/lib/gmail/nouvelles-reponses";
@@ -57,7 +56,6 @@ import {
 } from "@/lib/candidatures/filtres";
 import type {
   Candidature,
-  CandidatureSansId,
   Statut,
 } from "@/lib/candidatures/types";
 
@@ -69,7 +67,6 @@ export function CandidaturesView() {
     candidatures,
     pretes,
     chargementEchoue,
-    ajouter,
     modifier,
     supprimer,
     supprimerPlusieurs,
@@ -83,12 +80,9 @@ export function CandidaturesView() {
   const vueParam: ModeVue =
     searchParams?.get("vue") === "kanban" ? "kanban" : "tableau";
 
-  // Ouverture du formulaire + candidature en cours d'édition (null = ajout).
-  const [formOpen, setFormOpen] = useState(false);
-  const [candidatureEnCours, setCandidatureEnCours] =
-    useState<Candidature | null>(null);
-  // Champs envoyés lors d'un enregistrement en échec (voir « enregistrer »).
-  const champsDejaEnvoyes = useRef(new Set<string>());
+  // Formulaire d'ajout et de modification.
+  const { ouvrirAjout, ouvrirModification, formulaire } =
+    useFormulaireCandidature();
 
   // Message affiché en haut de page quand une action (suppression, glisser-
   // déposer) a échoué. Les échecs du formulaire s'affichent dans celui-ci.
@@ -225,34 +219,6 @@ export function CandidaturesView() {
     if (vue !== "tableau") params.set("vue", vue);
     const query = params.toString();
     return `/candidatures${query ? `?${query}` : ""}`;
-  }
-
-  function ouvrirAjout() {
-    setCandidatureEnCours(null);
-    setFormOpen(true);
-  }
-
-  function ouvrirModification(candidature: Candidature) {
-    champsDejaEnvoyes.current = new Set();
-    setCandidatureEnCours(candidature);
-    setFormOpen(true);
-  }
-
-  // Le formulaire attend le résultat avant de se fermer. On n'enregistre que les
-  // champs modifiés, plus ceux d'un éventuel essai précédent en échec.
-  async function enregistrer(donnees: CandidatureSansId): Promise<void> {
-    if (!candidatureEnCours) return ajouter(donnees);
-    const champs = champsModifies(
-      candidatureEnCours,
-      donnees,
-      champsDejaEnvoyes.current,
-    );
-    try {
-      await modifier(candidatureEnCours.id, champs);
-    } catch (e) {
-      Object.keys(champs).forEach((c) => champsDejaEnvoyes.current.add(c));
-      throw e;
-    }
   }
 
   async function confirmerSuppression() {
@@ -472,12 +438,7 @@ export function CandidaturesView() {
       )}
 
       {/* Formulaire d'ajout / de modification */}
-      <CandidatureFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        candidatureInitiale={candidatureEnCours}
-        onEnregistrer={enregistrer}
-      />
+      {formulaire}
 
       {/* Confirmation avant suppression d'une candidature */}
       <AlertDialog

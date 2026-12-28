@@ -18,6 +18,10 @@ const CHEMINS_PUBLICS = ["/login", "/signup"];
 // liste ci-dessus, car un utilisateur connecté y serait renvoyé vers l'accueil.
 const PAGE_CONFIDENTIALITE = "/confidentialite";
 
+// Agenda lu par Google, Apple ou Outlook : son adresse contient un jeton secret,
+// vérifié par la route elle-même.
+const FICHIER_AGENDA = /^\/api\/agenda\/[0-9a-f]{64}\.ics$/;
+
 export async function gererSession(request: NextRequest) {
   // Routes « techniques » appelées par des machines (tâches planifiées Vercel),
   // pas par un utilisateur connecté : on les laisse passer sans vérifier de
@@ -29,7 +33,10 @@ export async function gererSession(request: NextRequest) {
   }
 
   // Adresse EXACTE uniquement : « /confidentialite-autre » reste protégée.
-  if (request.nextUrl.pathname === PAGE_CONFIDENTIALITE) {
+  if (
+    request.nextUrl.pathname === PAGE_CONFIDENTIALITE ||
+    FICHIER_AGENDA.test(request.nextUrl.pathname)
+  ) {
     return NextResponse.next({ request });
   }
 

@@ -21,8 +21,10 @@ Supabase. The interface and documentation are in French.*
 - **Deux vues** : tableau (recherche, filtres, tri) ou Kanban (glisser-déposer).
 - **Tableau de bord** : chiffres clés, répartition par statut, entonnoir.
 - **CV** : plusieurs versions, chacune associée aux candidatures où elle a servi.
+- **Agenda** : entretiens (visio, téléphone, sur place) et relances à venir, avec un lien
+  pour les afficher dans Google Agenda, Apple Calendrier ou Outlook.
 - **Relances** : mises en évidence dans l'application et, en option, rappelées par email
-  chaque matin.
+  chaque matin, comme les entretiens du jour et du lendemain.
 - **Gmail** (en option, lecture seule) : les derniers emails échangés avec les contacts
   d'une candidature, et un signalement des nouvelles réponses. Aucun email n'est
   enregistré.

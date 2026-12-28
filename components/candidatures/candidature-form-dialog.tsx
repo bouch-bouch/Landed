@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { EchangesGmail } from "@/components/candidatures/echanges-gmail";
+import { EntretiensCandidature } from "@/components/candidatures/entretiens-candidature";
 import {
   NIVEAUX_INTERET,
   SOURCES,
@@ -882,6 +883,16 @@ export function CandidatureFormDialog({
                   rows={4}
                 />
               </div>
+
+              {/* Entretiens (candidature existante) */}
+              {candidatureInitiale && (
+                <div className="min-w-0 sm:col-span-2">
+                  <EntretiensCandidature
+                    candidature={candidatureInitiale}
+                    onStatutChange={(statut) => majChamp("statut", statut)}
+                  />
+                </div>
+              )}
 
               {/* Échanges Gmail avec les contacts (candidature existante) */}
               {candidatureInitiale && (

@@ -53,6 +53,10 @@ export default function ConfidentialitePage() {
             dates, la rémunération, le lien de l&apos;offre et vos notes.
           </li>
           <li>
+            <strong>Vos entretiens</strong> : la date, le format, le lien ou
+            l&apos;adresse, les interlocuteurs et vos notes de préparation.
+          </li>
+          <li>
             <strong>Vos contacts</strong> : le nom et l&apos;adresse email des
             personnes que vous ajoutez à une candidature.
           </li>
@@ -141,16 +145,30 @@ export default function ConfidentialitePage() {
             s&apos;afficher, sans y être enregistrés.
           </li>
           <li>
-            <strong>Resend</strong> : envoie les rappels de relance. Il reçoit
-            votre adresse email ainsi que l&apos;entreprise, le poste, la date et
-            l&apos;action des relances à faire. Il ne reçoit aucune donnée issue
-            de Gmail.
+            <strong>Resend</strong> : envoie les rappels par email. Il reçoit
+            votre adresse email, l&apos;entreprise, le poste, la date et
+            l&apos;action des relances à faire et, la veille et le jour d&apos;un
+            entretien, ce que vous avez saisi à son sujet, notes comprises. Il ne
+            reçoit aucune donnée issue de Gmail.
           </li>
           <li>
             <strong>Google</strong> : donne accès à Gmail, uniquement si vous le
             connectez.
           </li>
         </Liste>
+      </Rubrique>
+
+      <Rubrique titre="Votre agenda extérieur">
+        <p>
+          Dans la page Agenda, vous pouvez créer un lien pour afficher vos
+          entretiens dans Google Agenda, Apple Calendrier ou Outlook. C&apos;est
+          facultatif. L&apos;agenda que vous choisissez reçoit alors
+          l&apos;entreprise, le poste, la date, le format, le lien ou
+          l&apos;adresse et les interlocuteurs de vos entretiens, mais jamais vos
+          notes. Toute personne qui possède ce lien peut voir ces informations :
+          gardez-le pour vous. Vous pouvez le désactiver à tout moment dans la même
+          page ; il cesse aussitôt de fonctionner.
+        </p>
       </Rubrique>
 
       <Rubrique titre="Déconnecter Gmail">
@@ -176,7 +194,7 @@ export default function ConfidentialitePage() {
           Pour tout supprimer, ouvrez{" "}
           <strong>Profil → Supprimer mon compte</strong>. L&apos;accès à Gmail est
           révoqué chez Google, puis vos fichiers CV, vos candidatures, vos
-          dossiers et votre compte sont effacés définitivement. Si Google ne
+          dossiers, vos entretiens et votre compte sont effacés définitivement. Si Google ne
           répond pas à ce moment-là, la suppression se poursuit et Landed vous
           invite à retirer l&apos;accès depuis votre compte Google.
         </p>

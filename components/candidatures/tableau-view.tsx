@@ -26,6 +26,7 @@ import {
 import { CartesTelephone } from "@/components/candidatures/cartes-telephone";
 import { StatutBadge } from "@/components/candidatures/statut-badge";
 import { NouvelleReponseBadge } from "@/components/candidatures/nouvelle-reponse-badge";
+import { ProchainEntretienBadge } from "@/components/candidatures/prochain-entretien-badge";
 import { RelanceBadge } from "@/components/candidatures/relance-badge";
 import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import { useTelephone } from "@/lib/ecran";
@@ -204,6 +205,7 @@ export function TableauView({
                     </TableCell>
                     <TableCell className="font-medium">
                       {candidature.entreprise}
+                      <ProchainEntretienBadge candidature={candidature} />
                       <NouvelleReponseBadge candidatureId={candidature.id} />
                     </TableCell>
                     <TableCell>{candidature.poste}</TableCell>

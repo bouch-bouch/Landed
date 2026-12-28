@@ -8,6 +8,7 @@
 import {
   LayoutDashboard,
   Briefcase,
+  CalendarDays,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,11 @@ export const navItems: NavItem[] = [
     title: "Candidatures",
     href: "/candidatures",
     icon: Briefcase,
+  },
+  {
+    title: "Agenda",
+    href: "/agenda",
+    icon: CalendarDays,
   },
   {
     title: "Profil",

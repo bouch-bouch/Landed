@@ -82,7 +82,7 @@ Toutes les couleurs sont définies dans `app/globals.css` (bloc `:root`).
     - `components/ui/` — composants shadcn/ui (générés, à ne pas trop modifier à la main).
     - `components/layout/` — mise en page (barre latérale, en-têtes, etc.).
   - `lib/` — code utilitaire et configuration (ex : `navigation.ts`, `utils.ts`).
-- Pages existantes : `/` (Dashboard), `/candidatures`, `/profil`, `/login`, `/signup` et
+- Pages existantes : `/` (Dashboard), `/candidatures`, `/agenda`, `/profil`, `/login`, `/signup` et
   `/confidentialite`.
 
 ## Avancement
@@ -624,6 +624,33 @@ ne débordent plus (noms longs coupés). Page : un tableau large défile dans so
    vraiment ; sinon, classes `md:`. Écran très bas (paysage, clavier) : `ecran-bas:`.
 6. **Formulaire** (ordinateur aussi) : cliquer à côté ne le ferme plus, car ce geste
    sert à refermer un menu déroulant et faisait perdre la saisie.
+
+**Agenda (entretiens).** Réalisé :
+
+1. **SQL séparé** (exécuté à la main) → `supabase/migration_agenda.sql` : tables
+   `entretiens` (plusieurs par candidature, supprimés avec elle) et `agenda_liens`
+   (un jeton secret par utilisateur, tiré au hasard par la base).
+2. **Données** → `lib/entretiens/` : `types`, `db`, `store` (hook `useEntretiens`),
+   `dates`, `ics`. Un entretien est un moment exact PLUS le fuseau où l'heure a été
+   donnée (`fuseau`) : toujours passer par `momentExact` et `dansFuseau`.
+3. **Page** → `/agenda` (`components/agenda/`) : retards, puis jour par jour, puis
+   entretiens passés. Candidatures terminées ignorées pour ce qui est à venir.
+4. **Dans une candidature** → section « Entretiens » (`entretiens-candidature.tsx`),
+   enregistrée à part. Sa fenêtre s'ouvre PAR-DESSUS le formulaire : garder
+   `stopPropagation`, sinon la candidature s'enregistre aussi. Le passage au statut
+   « Entretien » est proposé par une case cochée, jamais imposé.
+5. **Pastille** du prochain entretien : tableau, Kanban et cartes du téléphone.
+6. **Lien d'agenda** → `app/api/agenda/[fichier]/route.ts`, seule route de données
+   lisible sans session : adresse exacte vérifiée dans `middleware.ts`, jeton de 64
+   caractères. **Ne jamais y mettre les notes** : le contenu est copié chez Google,
+   Apple ou Microsoft. En panne, répondre 503 (et non un agenda vide).
+7. **Rappels** → même email quotidien que les relances (`lib/rappels/email.ts`) :
+   entretiens du lendemain et du jour. Si les entretiens sont illisibles, les
+   relances partent quand même.
+8. **`useFormulaireCandidature`** : formulaire partagé par Candidatures et Agenda.
+
+**Partie « Offres » : abandonnée** (décision d'Alexandre : partager une offre, c'est
+ajouter des concurrents). Ne pas la reproposer.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
