@@ -53,8 +53,10 @@ export default function ConfidentialitePage() {
             dates, la rémunération, le lien de l&apos;offre et vos notes.
           </li>
           <li>
-            <strong>Vos entretiens</strong> : la date, le format, le lien ou
-            l&apos;adresse, les interlocuteurs et vos notes de préparation.
+            <strong>Vos entretiens</strong> : la date, le fuseau horaire, la durée,
+            le format, le lien, le numéro ou l&apos;adresse, les interlocuteurs et
+            vos notes de préparation. Et, si vous le créez, votre lien
+            d&apos;agenda.
           </li>
           <li>
             <strong>Vos contacts</strong> : le nom et l&apos;adresse email des
@@ -163,8 +165,8 @@ export default function ConfidentialitePage() {
           Dans la page Agenda, vous pouvez créer un lien pour afficher vos
           entretiens dans Google Agenda, Apple Calendrier ou Outlook. C&apos;est
           facultatif. L&apos;agenda que vous choisissez reçoit alors
-          l&apos;entreprise, le poste, la date, le format, le lien ou
-          l&apos;adresse et les interlocuteurs de vos entretiens, mais jamais vos
+          l&apos;entreprise, le poste, la date, la durée, le format, le lien, le
+          numéro ou l&apos;adresse et les interlocuteurs de vos entretiens, mais jamais vos
           notes. Toute personne qui possède ce lien peut voir ces informations :
           gardez-le pour vous. Vous pouvez le désactiver à tout moment dans la même
           page ; il cesse aussitôt de fonctionner.

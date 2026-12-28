@@ -20,9 +20,11 @@ import { cn } from "@/lib/utils";
 
 export function EntretiensCandidature({
   candidature,
+  statutAffiche,
   onStatutChange,
 }: {
   candidature: Candidature;
+  statutAffiche: Statut; // Dans le formulaire, peut-être pas encore enregistré
   onStatutChange: (statut: Statut) => void;
 }) {
   const { entretiens, pretes, chargementEchoue, maintenant, recharger } =
@@ -117,6 +119,7 @@ export function EntretiensCandidature({
         onOpenChange={setOuvert}
         entretien={enCours}
         candidature={candidature}
+        statutAffiche={statutAffiche}
         onStatutChange={onStatutChange}
       />
     </section>

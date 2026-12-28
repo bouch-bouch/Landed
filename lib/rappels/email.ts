@@ -40,6 +40,12 @@ function formaterDateFr(iso: string): string {
   return `${jour}/${mois}/${annee}`;
 }
 
+// « Et 3 de plus dans Landed. », ou rien.
+const suite = (reste: number) =>
+  reste > 0
+    ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">Et ${reste} de plus dans Landed.</p>`
+    : "";
+
 const TITRE = `font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:600;margin:28px 0 12px;`;
 
 function blocEntretien(e: EntretienRappel): string {
@@ -91,16 +97,12 @@ function tableauRelances(relances: Relance[], compte: number): string {
         `<th style="padding:12px 16px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#777;">${titre}</th>`,
     )
     .join("");
-  const suite =
-    compte > relances.length
-      ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">Et ${compte - relances.length} de plus dans Landed.</p>`
-      : "";
   return `
         <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #EFEDE6;border-radius:8px;overflow:hidden;font-size:14px;">
           <thead><tr style="background:#F4F2EC;text-align:left;">${entete}</tr></thead>
           <tbody>${lignes}</tbody>
         </table>
-        ${suite}`;
+        ${suite(compte - relances.length)}`;
 }
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
@@ -117,17 +119,19 @@ export function objetEmail(entretiens: EntretienRappel[]): string {
 
 export function construireEmail({
   entretiens,
+  nbEntretiens,
   relances,
   nbRelances,
   origine,
 }: {
   entretiens: EntretienRappel[];
+  nbEntretiens: number; // Total, y compris les entretiens non listés
   relances: Relance[];
   nbRelances: number; // Total, y compris les relances non listées
   origine: string; // Adresse du site
 }): string {
   const contenu = [
-    entretiens.length > 0 && pluriel(entretiens.length, "entretien"),
+    entretiens.length > 0 && pluriel(nbEntretiens, "entretien"),
     nbRelances > 0 && pluriel(nbRelances, "relance") + " à faire",
   ]
     .filter(Boolean)
@@ -144,7 +148,7 @@ export function construireEmail({
           Bonjour 👋<br />
           Tu as <strong>${contenu}</strong>. Voici le récapitulatif :
         </p>
-        ${entretiens.length > 0 ? `<h2 style="${TITRE}">Entretiens</h2>${entretiens.map(blocEntretien).join("")}` : ""}
+        ${entretiens.length > 0 ? `<h2 style="${TITRE}">Entretiens</h2>${entretiens.map(blocEntretien).join("")}${suite(nbEntretiens - entretiens.length)}` : ""}
         ${nbRelances > 0 ? `<h2 style="${TITRE}">Relances</h2>${tableauRelances(relances, nbRelances)}` : ""}
 
         <div style="margin:28px 0 8px;">

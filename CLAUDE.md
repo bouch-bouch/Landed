@@ -637,7 +637,9 @@ ne débordent plus (noms longs coupés). Page : un tableau large défile dans so
    entretiens passés. Candidatures terminées ignorées pour ce qui est à venir.
 4. **Dans une candidature** → section « Entretiens » (`entretiens-candidature.tsx`),
    enregistrée à part. Sa fenêtre s'ouvre PAR-DESSUS le formulaire : garder
-   `stopPropagation`, sinon la candidature s'enregistre aussi. Le passage au statut
+   `stopPropagation`, sinon la candidature s'enregistre aussi. Comme pour une
+   candidature, seuls les champs modifiés sont envoyés ; à l'ajout, l'identifiant est
+   tiré par le navigateur et réutilisé à chaque essai (pas de doublon). Le passage au statut
    « Entretien » est proposé par une case cochée, jamais imposé.
 5. **Pastille** du prochain entretien : tableau, Kanban et cartes du téléphone.
 6. **Lien d'agenda** → `app/api/agenda/[fichier]/route.ts`, seule route de données

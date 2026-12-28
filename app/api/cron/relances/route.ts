@@ -148,6 +148,7 @@ export async function GET(request: Request) {
   // lit donc un peu large, puis on trie. Un échec ici n'empêche pas les relances
   // de partir.
   const maintenant = Date.now();
+  const erreurs: string[] = [];
   let entretiensTrouves = 0;
   dernierId = PREMIER_ID;
   for (;;) {
@@ -162,6 +163,7 @@ export async function GET(request: Request) {
 
     if (error) {
       noterErreur("Lecture des entretiens", error.code);
+      erreurs.push("Entretiens illisibles");
       break;
     }
     if (data.length === 0) break;
@@ -188,6 +190,7 @@ export async function GET(request: Request) {
       relancesTrouvees: 0,
       entretiensTrouves: 0,
       emailsEnvoyes: 0,
+      ...(erreurs.length > 0 ? { erreurs } : {}),
     });
   }
 
@@ -199,7 +202,6 @@ export async function GET(request: Request) {
 
   // --- 6. Envoi d'un email récapitulatif par utilisateur ------------------
   let emailsEnvoyes = 0;
-  const erreurs: string[] = [];
 
   // Détail des entretiens d'un utilisateur, sans ceux des candidatures terminées.
   async function lireEntretiens(
@@ -214,8 +216,7 @@ export async function GET(request: Request) {
       )
       .eq("user_id", userId)
       .in("id", proches.slice(0, 100).map(({ id }) => id))
-      .order("debut")
-      .limit(NB_ENTRETIENS_EMAIL);
+      .order("debut");
     if (error) throw error;
     const candidatures = await supabaseAdmin
       .from("candidatures")
@@ -310,7 +311,8 @@ export async function GET(request: Request) {
         to: email,
         subject: objetEmail(entretiens),
         html: construireEmail({
-          entretiens,
+          entretiens: entretiens.slice(0, NB_ENTRETIENS_EMAIL),
+          nbEntretiens: entretiens.length,
           relances,
           nbRelances: relances.length > 0 ? rappel.nbRelances : 0,
           origine,

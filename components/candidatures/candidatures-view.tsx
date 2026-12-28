@@ -452,7 +452,7 @@ export function CandidaturesView() {
             <AlertDialogTitle>Supprimer cette candidature ?</AlertDialogTitle>
             <AlertDialogDescription>
               {candidatureASupprimer
-                ? `La candidature « ${candidatureASupprimer.poste} » chez ${candidatureASupprimer.entreprise} sera définitivement supprimée. Cette action est irréversible.`
+                ? `La candidature « ${candidatureASupprimer.poste} » chez ${candidatureASupprimer.entreprise} sera définitivement supprimée, avec ses entretiens. Cette action est irréversible.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

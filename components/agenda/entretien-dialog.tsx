@@ -8,7 +8,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,6 +57,7 @@ import {
   FORMATS_ENTRETIEN,
   LONGUEUR_MAX,
   type Entretien,
+  type EntretienSansId,
   type FormatEntretien,
 } from "@/lib/entretiens/types";
 
@@ -77,12 +78,45 @@ function dureeLisible(minutes: number): string {
   return `${Math.floor(minutes / 60)} h${reste ? ` ${reste}` : ""}`;
 }
 
+// Champs réellement modifiés, plus ceux d'un essai précédent en échec. L'heure et
+// son fuseau vont ensemble.
+function champsModifies(
+  avant: Entretien,
+  apres: EntretienSansId,
+  dejaEnvoyes: ReadonlySet<string>,
+): Partial<EntretienSansId> {
+  const memeMoment =
+    Date.parse(avant.debut) === Date.parse(apres.debut) &&
+    avant.fuseau === apres.fuseau &&
+    !dejaEnvoyes.has("debut");
+  return Object.fromEntries(
+    Object.entries(apres).filter(([champ, valeur]) =>
+      champ === "debut" || champ === "fuseau"
+        ? !memeMoment
+        : dejaEnvoyes.has(champ) || avant[champ as keyof Entretien] !== valeur,
+    ),
+  );
+}
+
+// Inutile de parler de connexion si l'élément a été supprimé ailleurs.
+function messageEchec(erreur: unknown): string {
+  const code = (erreur as { code?: string } | null)?.code;
+  if (code === "PGRST116")
+    return "Cet entretien n'existe plus : il a été supprimé ailleurs. Copiez vos notes si besoin, puis fermez cette fenêtre.";
+  if (code === "42501" || code === "23503")
+    return "Cette candidature n'existe plus : elle a été supprimée ailleurs. Copiez vos notes si besoin, puis fermez cette fenêtre.";
+  return "L'entretien n'a pas été enregistré. Votre saisie est conservée : vérifiez votre connexion et réessayez.";
+}
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entretien: Entretien | null; // null = ajout
   // Candidature imposée, ou null pour la laisser choisir.
   candidature: Candidature | null;
+  // Statut affiché dans le formulaire de la candidature, s'il est ouvert derrière
+  // (il peut avoir été changé sans être encore enregistré).
+  statutAffiche?: Statut;
   // Appelée si le statut de la candidature vient de passer à « Entretien ».
   onStatutChange?: (statut: Statut) => void;
 };
@@ -118,19 +152,29 @@ export function EntretienDialog(props: Props) {
 function Formulaire({
   entretien,
   candidature: candidatureImposee,
+  statutAffiche,
   onOpenChange,
   onStatutChange,
   enCours,
   setEnCours,
 }: Props & { enCours: boolean; setEnCours: (enCours: boolean) => void }) {
   const { candidatures, modifier: modifierCandidature } = useCandidatures();
-  const { ajouter, modifier, supprimer } = useEntretiens();
+  const { ajouter, modifier, supprimer, recharger } = useEntretiens();
+
+  // Le même à chaque essai : pas de doublon si une réponse se perd.
+  const [nouvelId] = useState(() => crypto.randomUUID());
+  // Champs d'un essai en échec, peut-être reçus malgré tout : renvoyés ensuite.
+  const champsDejaEnvoyes = useRef(new Set<string>());
 
   // Fuseau : celui de l'appareil, ou Paris. Le choix n'apparaît que si les deux
   // diffèrent (ou si l'entretien a été saisi depuis un autre fuseau).
-  const [fuseaux] = useState(() => [
-    ...new Set([entretien?.fuseau ?? fuseauLocal(), fuseauLocal(), FUSEAU_PARIS]),
-  ]);
+  const [fuseaux] = useState(() =>
+    [entretien?.fuseau ?? fuseauLocal(), fuseauLocal(), FUSEAU_PARIS].filter(
+      // Un même lieu peut porter deux noms : on compare les villes.
+      (fuseau, i, liste) =>
+        liste.findIndex((f) => villeFuseau(f) === villeFuseau(fuseau)) === i,
+    ),
+  );
 
   const [valeurs, setValeurs] = useState(() => {
     const depart = entretien
@@ -155,14 +199,18 @@ function Formulaire({
     heure?: string;
   }>({});
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+  // Entretien enregistré, mais pas le statut : il ne reste qu'à fermer.
+  const [termine, setTermine] = useState(false);
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
 
   const candidature =
     candidatures.find((c) => c.id === valeurs.candidatureId) ??
     candidatureImposee;
+  // Proposé à l'ajout seulement : corriger un vieil entretien ne doit rien changer.
   const statutAProposer =
+    !entretien &&
     candidature !== null &&
-    STATUTS_AVANT_ENTRETIEN.includes(candidature.statut);
+    STATUTS_AVANT_ENTRETIEN.includes(statutAffiche ?? candidature.statut);
 
   function maj<K extends keyof typeof valeurs>(
     champ: K,
@@ -175,20 +223,29 @@ function Formulaire({
     evenement.preventDefault();
     // Sans cela, la candidature ouverte derrière serait enregistrée aussi.
     evenement.stopPropagation();
-    if (enCours) return;
+    if (enCours || termine) return;
     setErreurAction(null);
 
     const nouvelles: typeof erreurs = {};
     if (!valeurs.candidatureId)
       nouvelles.candidatureId = "Choisissez une candidature.";
     if (!valeurs.date) nouvelles.date = "La date est obligatoire.";
+    // Année tapée sur deux chiffres (« 27 ») ou trop longue.
+    else if (!/^20\d\d-/.test(valeurs.date))
+      nouvelles.date = "Vérifiez l'année (ex. : 2027).";
     if (!valeurs.heure) nouvelles.heure = "L'heure est obligatoire.";
     setErreurs(nouvelles);
     if (Object.keys(nouvelles).length > 0) {
-      if (!nouvelles.candidatureId)
-        document
-          .getElementById(nouvelles.date ? "entretien-date" : "entretien-heure")
-          ?.focus();
+      const champ = document.getElementById(
+        nouvelles.candidatureId
+          ? "entretien-candidature"
+          : nouvelles.date
+            ? "entretien-date"
+            : "entretien-heure",
+      );
+      champ?.focus();
+      // Le message est sous le champ : on amène l'ensemble à l'écran.
+      champ?.parentElement?.scrollIntoView({ block: "nearest" });
       return;
     }
 
@@ -202,25 +259,32 @@ function Formulaire({
     };
 
     setEnCours(true);
+    const champs = entretien
+      ? champsModifies(entretien, donnees, champsDejaEnvoyes.current)
+      : donnees;
     try {
-      if (entretien) await modifier(entretien.id, donnees);
-      else await ajouter(donnees);
-    } catch {
-      setErreurAction(
-        "L'entretien n'a pas été enregistré. Votre saisie est conservée : vérifiez votre connexion et réessayez.",
-      );
+      if (entretien) await modifier(entretien.id, champs);
+      else await ajouter(nouvelId, donnees);
+    } catch (e) {
+      Object.keys(champs).forEach((c) => champsDejaEnvoyes.current.add(c));
+      setErreurAction(messageEchec(e));
+      // Supprimé ailleurs : on retire aussi l'entretien de la liste affichée.
+      if ((e as { code?: string })?.code === "PGRST116") void recharger();
       setEnCours(false);
       return;
     }
-    // L'entretien est enregistré. Un échec du statut ne doit pas faire croire le
-    // contraire (et pousser à l'ajouter une seconde fois) : le statut affiché
-    // reste simplement l'ancien, modifiable dans la candidature.
     if (candidature && statutAProposer && passerEnEntretien) {
       try {
         await modifierCandidature(candidature.id, { statut: "Entretien" });
         onStatutChange?.("Entretien");
       } catch (e) {
         console.error("Échec du changement de statut :", e);
+        setErreurAction(
+          "L'entretien est bien enregistré, mais le statut de la candidature n'a pas changé. Vous pouvez le modifier dans la candidature.",
+        );
+        setTermine(true);
+        setEnCours(false);
+        return;
       }
     }
     setEnCours(false);
@@ -356,11 +420,13 @@ function Formulaire({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {DUREES_ENTRETIEN.map((d) => (
-                  <SelectItem key={d} value={String(d)}>
-                    {dureeLisible(d)}
-                  </SelectItem>
-                ))}
+                {[...new Set([...DUREES_ENTRETIEN, valeurs.dureeMinutes])]
+                  .sort((a, b) => a - b)
+                  .map((d) => (
+                    <SelectItem key={d} value={String(d)}>
+                      {dureeLisible(d)}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>
@@ -450,21 +516,29 @@ function Formulaire({
               Supprimer
             </Button>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={enCours}
-          >
-            Annuler
-          </Button>
-          <Button type="submit" disabled={enCours}>
-            {enCours
-              ? "Enregistrement…"
-              : entretien
-                ? "Enregistrer"
-                : "Ajouter"}
-          </Button>
+          {termine ? (
+            <Button type="button" onClick={() => onOpenChange(false)}>
+              Fermer
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={enCours}
+              >
+                Annuler
+              </Button>
+              <Button type="submit" disabled={enCours}>
+                {enCours
+                  ? "Enregistrement…"
+                  : entretien
+                    ? "Enregistrer"
+                    : "Ajouter"}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </form>
 

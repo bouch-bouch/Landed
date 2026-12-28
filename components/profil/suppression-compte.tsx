@@ -121,7 +121,7 @@ export function SuppressionCompte({
                 Tout sera effacé définitivement, sans retour possible :
               </AlertDialogDescription>
               <ul className="list-disc space-y-1 pl-5 text-left text-sm text-foreground marker:text-primary">
-                <li>vos candidatures, leurs contacts et leurs notes ;</li>
+                <li>vos candidatures, leurs contacts, leurs notes et leurs entretiens ;</li>
                 <li>vos dossiers ;</li>
                 <li>vos fichiers CV{gmail ? " ;" : "."}</li>
                 {gmail && (

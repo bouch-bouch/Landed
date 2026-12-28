@@ -58,6 +58,10 @@ export function useFormulaireCandidature() {
         onOpenChange={setOuvert}
         candidatureInitiale={candidatureEnCours}
         onEnregistrer={enregistrer}
+        // Sans cela, revenir à l'ancien statut passerait pour « aucun changement ».
+        onStatutEnregistre={(statut) =>
+          setCandidatureEnCours((c) => c && { ...c, statut })
+        }
       />
     ),
   };

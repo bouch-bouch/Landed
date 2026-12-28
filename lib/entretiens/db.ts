@@ -5,7 +5,11 @@
 // =========================================================================
 
 import { creerClientNavigateur } from "@/lib/supabase/client";
-import type { Entretien, EntretienSansId, FormatEntretien } from "./types";
+import {
+  FORMATS_ENTRETIEN,
+  type Entretien,
+  type EntretienSansId,
+} from "./types";
 
 const TABLE = "entretiens";
 const TABLE_LIENS = "agenda_liens";
@@ -31,14 +35,16 @@ export function ligneVersEntretien(ligne: LigneEntretien): Entretien {
     debut: ligne.debut,
     fuseau: ligne.fuseau,
     dureeMinutes: ligne.duree_minutes,
-    format: ligne.format as FormatEntretien,
+    // Format inconnu (écrit autrement que par Landed) : valeur la plus neutre.
+    format: FORMATS_ENTRETIEN.find((f) => f === ligne.format) ?? "Sur place",
     lieu: ligne.lieu,
     interlocuteurs: ligne.interlocuteurs,
     notes: ligne.notes,
   };
 }
 
-function entretienVersLigne(entretien: EntretienSansId) {
+// Les champs absents (« undefined ») ne sont pas envoyés, donc pas modifiés.
+function entretienVersLigne(entretien: Partial<EntretienSansId>) {
   return {
     candidature_id: entretien.candidatureId,
     debut: entretien.debut,
@@ -62,21 +68,27 @@ export async function listerEntretiens(): Promise<Entretien[]> {
   return (data as LigneEntretien[]).map(ligneVersEntretien);
 }
 
+// L'identifiant est choisi par l'appelant et réutilisé à chaque essai : si la
+// réponse d'un premier essai s'est perdue, l'entretien existe déjà et on le met à
+// jour au lieu de le créer en double.
 export async function insererEntretien(
+  id: string,
   entretien: EntretienSansId,
 ): Promise<Entretien> {
   const { data, error } = await creerClientNavigateur()
     .from(TABLE)
-    .insert(entretienVersLigne(entretien))
+    .insert({ id, ...entretienVersLigne(entretien) })
     .select(COLONNES)
     .single();
+  if (error?.code === "23505") return majEntretien(id, entretien);
   if (error) throw error;
   return ligneVersEntretien(data as LigneEntretien);
 }
 
+// Modifie les champs fournis (les autres ne sont pas touchés).
 export async function majEntretien(
   id: string,
-  entretien: EntretienSansId,
+  entretien: Partial<EntretienSansId>,
 ): Promise<Entretien> {
   const { data, error } = await creerClientNavigateur()
     .from(TABLE)

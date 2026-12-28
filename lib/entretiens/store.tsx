@@ -31,8 +31,10 @@ type ContexteEntretiens = {
   // Heure actuelle (mise à jour chaque minute), pour distinguer les entretiens
   // passés de ceux à venir.
   maintenant: number;
-  ajouter: (entretien: EntretienSansId) => Promise<void>;
-  modifier: (id: string, entretien: EntretienSansId) => Promise<void>;
+  // « id » : tiré par l'appelant, le même à chaque essai (évite les doublons).
+  ajouter: (id: string, entretien: EntretienSansId) => Promise<void>;
+  // Ne reçoit que les champs à changer.
+  modifier: (id: string, entretien: Partial<EntretienSansId>) => Promise<void>;
   supprimer: (id: string) => Promise<void>;
   recharger: () => Promise<void>;
 };
@@ -75,12 +77,13 @@ export function EntretiensProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  async function ajouter(entretien: EntretienSansId) {
-    const nouveau = await insererEntretien(entretien);
+  async function ajouter(id: string, entretien: EntretienSansId) {
+    const nouveau = await insererEntretien(id, entretien);
     setEntretiens((liste) => [...liste, nouveau].sort(parDate));
   }
 
-  async function modifier(id: string, entretien: EntretienSansId) {
+  async function modifier(id: string, entretien: Partial<EntretienSansId>) {
+    if (Object.keys(entretien).length === 0) return;
     const maj = await majEntretien(id, entretien);
     setEntretiens((liste) =>
       liste.map((e) => (e.id === id ? maj : e)).sort(parDate),

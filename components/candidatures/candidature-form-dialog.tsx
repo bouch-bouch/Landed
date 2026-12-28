@@ -42,6 +42,7 @@ import {
   type Candidature,
   type CandidatureSansId,
   type Contact,
+  type Statut,
 } from "@/lib/candidatures/types";
 import { dateDuJourISO } from "@/lib/candidatures/filtres";
 import { lireCvDeCandidature } from "@/lib/candidatures/db";
@@ -99,6 +100,8 @@ type Props = {
   // Appelée quand l'utilisateur valide le formulaire. Si elle échoue, le
   // formulaire reste ouvert avec la saisie et affiche un message.
   onEnregistrer: (donnees: CandidatureSansId) => Promise<void>;
+  // Appelée quand l'ajout d'un entretien vient de changer le statut en base.
+  onStatutEnregistre: (statut: Statut) => void;
 };
 
 export function CandidatureFormDialog({
@@ -106,6 +109,7 @@ export function CandidatureFormDialog({
   onOpenChange,
   candidatureInitiale,
   onEnregistrer,
+  onStatutEnregistre,
 }: Props) {
   // On est en mode « modification » si une candidature de départ est fournie.
   const modeModification = candidatureInitiale !== null;
@@ -889,7 +893,11 @@ export function CandidatureFormDialog({
                 <div className="min-w-0 sm:col-span-2">
                   <EntretiensCandidature
                     candidature={candidatureInitiale}
-                    onStatutChange={(statut) => majChamp("statut", statut)}
+                    statutAffiche={valeurs.statut}
+                    onStatutChange={(statut) => {
+                      majChamp("statut", statut);
+                      onStatutEnregistre(statut);
+                    }}
                   />
                 </div>
               )}

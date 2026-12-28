@@ -17,15 +17,7 @@ export function dansFuseau(
   fuseau: string,
 ): { date: string; heure: string } {
   const morceaux = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: fuseauValide(fuseau),
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
+    formateur(fuseau)
       .formatToParts(new Date(moment))
       .map(({ type, value }) => [type, value]),
   );
@@ -35,13 +27,27 @@ export function dansFuseau(
   };
 }
 
-// Un fuseau inconnu ferait planter l'affichage : on retombe sur UTC.
-function fuseauValide(fuseau: string): string {
+// Créer un formateur est lent : on garde celui de chaque fuseau déjà rencontré.
+const formateurs = new Map<string, Intl.DateTimeFormat>();
+
+function formateur(fuseau: string): Intl.DateTimeFormat {
+  const connu = formateurs.get(fuseau);
+  if (connu) return connu;
   try {
-    new Intl.DateTimeFormat("en-GB", { timeZone: fuseau });
-    return fuseau;
+    const nouveau = new Intl.DateTimeFormat("en-GB", {
+      timeZone: fuseau,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    formateurs.set(fuseau, nouveau);
+    return nouveau;
   } catch {
-    return "UTC";
+    // Un fuseau inconnu ferait planter l'affichage : on retombe sur UTC.
+    return formateur("UTC");
   }
 }
 

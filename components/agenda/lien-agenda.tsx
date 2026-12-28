@@ -71,7 +71,7 @@ export function LienAgenda({ userId }: { userId: string }) {
     executer(async () => {
       await supprimerJetonAgenda(userId);
       return null;
-    }, "Le lien n'a pas été désactivé : il fonctionne encore. Réessayez.");
+    }, "La désactivation n'a pas pu être confirmée. Rechargez la page pour vérifier.");
 
   // Calculée au moment du clic ou de l'affichage, donc dans le navigateur.
   const adresse = jeton

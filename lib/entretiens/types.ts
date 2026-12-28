@@ -35,7 +35,8 @@ export function lienPourRejoindre({
   const texte = lieu.trim();
   if (/^https?:\/\/\S+$/i.test(texte)) return texte;
   if (format === "Téléphone" && /^\+?[\d\s().-]{6,}$/.test(texte))
-    return `tel:${texte.replace(/[^\d+]/g, "")}`;
+    // « +33 (0)1 23… » : le (0) ne se compose pas après l'indicatif.
+    return `tel:${(texte.startsWith("+") ? texte.replace(/\(0\)/, "") : texte).replace(/[^\d+]/g, "")}`;
   return null;
 }
 
