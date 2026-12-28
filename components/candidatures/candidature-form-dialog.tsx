@@ -12,7 +12,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, Plus, X } from "lucide-react";
+import { Download, PenLine, Plus, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { EchangesGmail } from "@/components/candidatures/echanges-gmail";
 import { EntretiensCandidature } from "@/components/candidatures/entretiens-candidature";
+import { MessageDialog } from "@/components/messages/message-dialog";
 import {
   NIVEAUX_INTERET,
   SOURCES,
@@ -45,6 +46,7 @@ import {
   type Statut,
 } from "@/lib/candidatures/types";
 import { dateDuJourISO } from "@/lib/candidatures/filtres";
+import { emailValide } from "@/lib/candidatures/email";
 import { normaliserLien } from "@/lib/candidatures/lien";
 import { lireCvDeCandidature } from "@/lib/candidatures/db";
 import { useDossiers } from "@/lib/dossiers/store";
@@ -60,14 +62,6 @@ const VALEUR_SANS_CV = "__sans_cv__";
 
 // Message affiché sous un email de contact invalide.
 const MESSAGE_EMAIL_INVALIDE = "Email invalide (ex. : nom@entreprise.com)";
-
-// Un email vide est accepté (champ facultatif) ; sinon il doit ressembler à
-// « quelquechose@domaine.fr », sans espace ni ponctuation de liste.
-function emailValide(email: string): boolean {
-  return (
-    email === "" || /^[^\s@<>,;:]+@[^\s@<>,;:]+\.[^\s@<>,;:]+$/.test(email)
-  );
-}
 
 // Valeurs de départ pour une NOUVELLE candidature.
 function valeursParDefaut(): CandidatureSansId {
@@ -134,6 +128,9 @@ export function CandidatureFormDialog({
   // (sert aussi au téléchargement du CV et à la création de dossier).
   const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+
+  // Fenêtre des modèles de messages.
+  const [messageOuvert, setMessageOuvert] = useState(false);
 
   // Création de dossier à la volée :
   //   - « creationDossierOuverte » bascule l'affichage du mini-champ ;
@@ -916,6 +913,35 @@ export function CandidatureFormDialog({
                     }}
                   />
                 </div>
+              )}
+
+              {/* Modèles de messages (candidature existante) */}
+              {candidatureInitiale && (
+                <section className="min-w-0 sm:col-span-2">
+                  <div className="flex min-h-7 items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium">Messages</h3>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setMessageOuvert(true)}
+                    >
+                      <PenLine className="size-4" />
+                      Écrire un message
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Relance, remerciement, prise de contact : des modèles déjà
+                    remplis, à adapter.
+                  </p>
+                  <MessageDialog
+                    open={messageOuvert}
+                    onOpenChange={setMessageOuvert}
+                    candidatureId={candidatureInitiale.id}
+                    valeurs={valeurs}
+                    onNoter={(champs) => setValeurs((v) => ({ ...v, ...champs }))}
+                  />
+                </section>
               )}
 
               {/* Échanges Gmail avec les contacts (candidature existante) */}

@@ -12,6 +12,7 @@ import {
   oublierReponses,
   verifierReponses,
 } from "@/lib/gmail/nouvelles-reponses";
+import { oublierSignature } from "@/lib/messages/signature";
 import { creerClientNavigateur } from "@/lib/supabase/client";
 
 export function VerificationReponses({ userId }: { userId: string }) {
@@ -25,7 +26,9 @@ export function VerificationReponses({ userId }: { userId: string }) {
     const {
       data: { subscription },
     } = creerClientNavigateur().auth.onAuthStateChange((evenement) => {
-      if (evenement === "SIGNED_OUT") oublierReponses();
+      if (evenement !== "SIGNED_OUT") return;
+      oublierReponses();
+      oublierSignature();
     });
     return () => {
       document.removeEventListener("visibilitychange", verifier);

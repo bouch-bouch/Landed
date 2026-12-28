@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ReponseSuppression } from "@/lib/compte/types";
 import { oublierReponses } from "@/lib/gmail/nouvelles-reponses";
+import { oublierSignature } from "@/lib/messages/signature";
 
 const MESSAGES = {
   email_different: "Cet email n'est pas celui de votre compte.",
@@ -75,6 +76,7 @@ export function SuppressionCompte({
         return;
       }
       oublierReponses();
+      oublierSignature();
       // Vrai changement de page : rien du compte ne reste en mémoire.
       window.location.replace(
         resultat.gmailARevoquer
