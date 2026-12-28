@@ -20,6 +20,7 @@ import {
 import type { Candidature, CandidatureSansId } from "./types";
 import {
   insererCandidature,
+  insererCandidatures,
   listerCandidatures,
   majCandidature,
   supprimerCandidature,
@@ -36,7 +37,10 @@ type ContexteCandidatures = {
   // (à ne pas confondre avec « aucune candidature »).
   chargementEchoue: boolean;
   // Ces actions échouent (promesse rejetée) si la base n'a rien enregistré.
-  ajouter: (donnees: CandidatureSansId) => Promise<void>;
+  // « id » : tiré par l'appelant, le même à chaque essai (évite les doublons).
+  ajouter: (id: string, donnees: CandidatureSansId) => Promise<void>;
+  // Import d'un tableau : tout est enregistré, ou rien.
+  ajouterPlusieurs: (candidatures: Candidature[]) => Promise<void>;
   // « modifier » ne reçoit que les champs à changer.
   modifier: (id: string, donnees: Partial<CandidatureSansId>) => Promise<void>;
   supprimer: (id: string) => Promise<void>;
@@ -98,12 +102,30 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
   }
 
   // Ajoute une candidature (placée en haut de la liste une fois enregistrée).
-  async function ajouter(donnees: CandidatureSansId) {
+  async function ajouter(id: string, donnees: CandidatureSansId) {
     try {
-      const nouvelle = await insererCandidature(donnees);
-      setCandidatures((liste) => [nouvelle, ...liste]);
+      const nouvelle = await insererCandidature(id, donnees);
+      // Elle peut déjà être dans la liste, rechargée après un essai en échec.
+      setCandidatures((liste) => [
+        nouvelle,
+        ...liste.filter((c) => c.id !== id),
+      ]);
     } catch (e) {
       signalerEchec("ajout", e);
+    }
+  }
+
+  // Ajoute les candidatures d'un tableau importé, dans l'ordre du fichier.
+  async function ajouterPlusieurs(nouvelles: Candidature[]) {
+    try {
+      await insererCandidatures(nouvelles);
+      const ids = new Set(nouvelles.map((c) => c.id));
+      setCandidatures((liste) => [
+        ...nouvelles,
+        ...liste.filter((c) => !ids.has(c.id)),
+      ]);
+    } catch (e) {
+      signalerEchec("import", e);
     }
   }
 
@@ -128,7 +150,7 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Supprime plusieurs candidatures (par ids) en un seul appel à la base.
+  // Supprime plusieurs candidatures (par ids).
   async function supprimerPlusieurs(ids: string[]) {
     if (ids.length === 0) return;
     const idsSet = new Set(ids);
@@ -149,6 +171,7 @@ export function CandidaturesProvider({ children }: { children: ReactNode }) {
         // rafraîchissement ne doit pas la faire disparaître.
         chargementEchoue: erreurChargement && !pretes,
         ajouter,
+        ajouterPlusieurs,
         modifier,
         supprimer,
         supprimerPlusieurs,

@@ -252,8 +252,7 @@ Réalisé :
    passage, le reset de sélection au changement de dossier passe d'un `useEffect`
    au pattern React « ajustement d'état pendant le rendu ».
 
-**Phase 8 (Dashboard = vraie vue de pilotage) terminée.** Lecture seule, aucun
-SQL. Réalisé :
+**Phase 8 (Dashboard = vraie vue de pilotage) terminée.** Aucun SQL. Réalisé :
 
 1. **Calcul des stats centralisé** → `lib/candidatures/stats.ts`
    (`calculerStats`, pur, sans JSX) : indicateurs clés, répartition par statut
@@ -690,11 +689,53 @@ candidature doit l'être aussi dans `lib/ia/`.**
 > bêta), nécessaire pour être publié dans les catalogues de Claude et de ChatGPT. Touche à
 > l'authentification : décision d'Alexandre.
 
+**Solidité (nuit du 28/12/2026).** Aucun SQL. Réalisé :
+
+1. **Pas de doublon à l'ajout** : l'identifiant d'une candidature est tiré à l'ouverture du
+   formulaire et réutilisé à chaque essai. `ajouter(id, donnees)` : ne jamais laisser la
+   base le tirer.
+2. **Plus de 1000 candidatures** : `listerCandidatures` lit page par page (Supabase coupe à
+   1000 lignes sans erreur). Suppression en masse par lots de 100.
+3. **Date du jour** → `useAujourdhui()` (`lib/entretiens/store.tsx`), qui change à minuit
+   même si la page reste ouverte. Ne pas la figer dans un `useState`.
+4. **Lien de l'offre** → `normaliserLien` : « www.… » est complété, le reste est refusé.
+5. **Rappels** : nouvel essai si Resend refuse un envoi trop rapproché.
+6. **Écrans d'erreur** en français : `app/error.tsx`, `app/(app)/error.tsx`, `not-found.tsx`.
+
+**Modèles de messages.** Aucun SQL. `lib/messages/modeles.ts` (textes) et
+`components/messages/message-dialog.tsx`, ouverts depuis une candidature existante. Landed
+n'envoie rien : on copie, ou on ouvre sa messagerie. Ce que Landed ignore reste [entre
+crochets] et l'écran invite à le compléter. Le rappel proposé ensuite est reporté dans le
+formulaire, à enregistrer par l'utilisateur. Nom de signature : navigateur seulement, effacé
+à la déconnexion.
+
+**Import et export.** Aucun SQL. Bouton « … » de la page Candidatures :
+
+1. **Import** (.xlsx, .csv, .tsv) → `lib/candidatures/import.ts` (reconnaissance des
+   colonnes, statuts, dates), `lib/tableur/` (lecture), `components/import/`. Le fichier est
+   lu dans le navigateur. 1000 lignes au maximum, tout est enregistré ou rien.
+   **Règle : une valeur non comprise va dans les notes, jamais perdue en silence.**
+2. **Export** CSV → `lib/candidatures/export.ts`, avec les titres de l'import : le fichier
+   peut être réimporté. **Tout nouveau champ s'ajoute à `LIBELLES_CHAMPS` et à `TITRES`.**
+
+**Dashboard : premiers pas, bilan, efficacité.** Aucun SQL. Dans `components/dashboard/` :
+
+1. **`premiers-pas.tsx`** : trois étapes cochées d'après les vraies données. Disparaît une
+   fois tout fait, ou masqué par l'utilisateur.
+2. **`bilan-semaine.tsx`** (calcul : `lib/candidatures/bilan.ts`) : ce qui avance, à faire
+   sous 7 jours, ce qui dort (14 jours sans suite prévue). La date des changements de statut
+   n'est pas enregistrée : ne rien afficher qui la suppose.
+3. **`ce-qui-fonctionne.tsx`** (`efficacite.ts`) : réponses et entretiens par source et par
+   CV. Pas de pourcentage en dessous de 5 envois.
+
+**Tests automatiques** : `npm test` (dossier `tests/`, sans base ni connexion), à lancer avec
+`npm run lint` et `npm run build` avant toute mise en ligne.
+
 **Partie « Offres » : abandonnée** (décision d'Alexandre : partager une offre, c'est
 ajouter des concurrents). Ne pas la reproposer.
 
 Prochaine étape : **Phase 13** (à définir) — par ex. suivi
-« déjà notifié », export des données, édition du profil.
+« déjà notifié », édition du profil, mot de passe oublié (avec l'accord d'Alexandre).
 
 > Note d'interprétation (cartes du Dashboard) : « En cours » = statut hors
 > Refusé/Abandonné ; « Entretiens » = statut « Entretien » ; « Réponses reçues » =

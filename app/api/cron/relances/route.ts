@@ -41,6 +41,7 @@ export const dynamic = "force-dynamic";
 const TAILLE_PAGE = 1000;
 const NB_LIGNES_EMAIL = 50;
 const NB_ENTRETIENS_EMAIL = 10;
+const NB_ESSAIS_ENVOI = 4;
 
 const JOUR_MS = 24 * 3600 * 1000;
 const PREMIER_ID = "00000000-0000-0000-0000-000000000000";
@@ -201,6 +202,20 @@ export async function GET(request: Request) {
 
   const resend = new Resend(cleResend);
 
+  // Resend limite le nombre d'envois par seconde : au-delà, il refuse et l'email
+  // serait perdu jusqu'au lendemain. On attend alors un peu, puis on réessaie.
+  async function envoyer(message: Parameters<typeof resend.emails.send>[0]) {
+    for (let essai = 1; ; essai++) {
+      const resultat = await resend.emails.send(message);
+      if (
+        resultat.error?.name !== "rate_limit_exceeded" ||
+        essai === NB_ESSAIS_ENVOI
+      )
+        return resultat;
+      await new Promise((fin) => setTimeout(fin, essai * 1000));
+    }
+  }
+
   // --- 6. Envoi d'un email récapitulatif par utilisateur ------------------
   let emailsEnvoyes = 0;
 
@@ -307,7 +322,7 @@ export async function GET(request: Request) {
 
       // Envoi via Resend. Si ça échoue, on loggue et on continue avec les
       // autres utilisateurs (un échec ne fait pas planter toute la route).
-      const { error: erreurEnvoi } = await resend.emails.send({
+      const { error: erreurEnvoi } = await envoyer({
         from: process.env.EMAIL_EXPEDITEUR || "Landed <onboarding@resend.dev>",
         to: email,
         subject: objetEmail(entretiens),

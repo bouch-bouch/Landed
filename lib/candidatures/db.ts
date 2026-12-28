@@ -24,6 +24,11 @@ import type {
 
 const TABLE = "candidatures";
 
+// Lignes lues à la fois, et identifiants au maximum dans une suppression (ils sont
+// dans l'adresse de la demande, dont la longueur est limitée).
+const TAILLE_PAGE = 1000;
+const TAILLE_LOT = 100;
+
 // Ensemble des statuts valides actuels (lookup O(1) pour la sécurité).
 const STATUTS_VALIDES = new Set<string>(STATUTS);
 
@@ -156,31 +161,68 @@ export function champsModifies(
 }
 
 // Récupère toutes les candidatures de l'utilisateur connecté (plus récentes
-// en premier).
+// en premier). Supabase renvoie 1000 lignes au plus par réponse, sans erreur : on
+// lit donc page par page, jusqu'au nombre total annoncé.
 export async function listerCandidatures(): Promise<Candidature[]> {
   const supabase = creerClientNavigateur();
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-  return (data ?? []).map((ligne) => ligneVersCandidature(ligne as LigneBdd));
+  // Rangées par identifiant : une ligne qui glisse d'une page à l'autre pendant
+  // la lecture (ajout dans un autre onglet) n'apparaît pas deux fois.
+  const lues = new Map<string, Candidature>();
+  for (let debut = 0; ; ) {
+    const { data, error, count } = await supabase
+      .from(TABLE)
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(debut, debut + TAILLE_PAGE - 1);
+    if (error) throw error;
+    for (const ligne of data as LigneBdd[])
+      lues.set(ligne.id, ligneVersCandidature(ligne));
+    debut += data.length;
+    if (data.length === 0 || debut >= (count ?? 0)) return [...lues.values()];
+  }
 }
 
-// Ajoute une candidature et renvoie la version enregistrée (avec son id).
+// Ajoute une candidature et renvoie la version enregistrée. L'identifiant est
+// choisi par l'appelant et réutilisé à chaque essai : si la réponse d'un premier
+// essai s'est perdue, la candidature existe déjà et on la met à jour au lieu de
+// la créer en double. (Le navigateur peut aussi renvoyer la demande de lui-même.)
 export async function insererCandidature(
+  id: string,
   donnees: CandidatureSansId,
 ): Promise<Candidature> {
   const supabase = creerClientNavigateur();
   const { data, error } = await supabase
     .from(TABLE)
-    .insert(candidatureVersLigne(donnees))
+    .insert({ id, ...candidatureVersLigne(donnees) })
     .select()
     .single();
 
+  if (error?.code === "23505") return majCandidature(id, donnees);
   if (error) throw error;
   return ligneVersCandidature(data as LigneBdd);
+}
+
+// Ajoute plusieurs candidatures d'un coup (import d'un tableau) : tout est
+// enregistré, ou rien. Celles qu'un essai précédent a déjà enregistrées (même
+// identifiant) sont laissées telles quelles.
+export async function insererCandidatures(
+  candidatures: Candidature[],
+): Promise<void> {
+  if (candidatures.length === 0) return;
+  const maintenant = Date.now();
+  const { error } = await creerClientNavigateur()
+    .from(TABLE)
+    .upsert(
+      candidatures.map(({ id, ...donnees }, rang) => ({
+        id,
+        ...candidatureVersLigne(donnees),
+        // L'ordre du tableau est conservé dans la liste (plus récentes en haut).
+        created_at: new Date(maintenant - rang).toISOString(),
+      })),
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+  if (error) throw error;
 }
 
 // Modifie les champs fournis d'une candidature (les autres ne sont pas touchés)
@@ -251,12 +293,17 @@ export async function supprimerCandidature(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// Supprime plusieurs candidatures d'un coup, par leurs identifiants. Un seul
-// appel à la base : « delete where id in (...) ». La RLS s'applique toujours
-// — un utilisateur ne peut supprimer que les siennes.
+// Supprime plusieurs candidatures, par leurs identifiants et par lots. La RLS
+// s'applique toujours — un utilisateur ne peut supprimer que les siennes. Si un
+// lot échoue, les précédents restent supprimés : l'appelant recharge la liste.
 export async function supprimerCandidatures(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const supabase = creerClientNavigateur();
-  const { error } = await supabase.from(TABLE).delete().in("id", ids);
-  if (error) throw error;
+  for (let i = 0; i < ids.length; i += TAILLE_LOT) {
+    const { error } = await supabase
+      .from(TABLE)
+      .delete()
+      .in("id", ids.slice(i, i + TAILLE_LOT));
+    if (error) throw error;
+  }
 }

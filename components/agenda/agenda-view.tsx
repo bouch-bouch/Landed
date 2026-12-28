@@ -17,7 +17,6 @@ import { useFormulaireCandidature } from "@/components/candidatures/use-formulai
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
-  dateDuJourISO,
   etatRelanceCandidature,
 } from "@/lib/candidatures/filtres";
 import { useCandidatures } from "@/lib/candidatures/store";
@@ -26,7 +25,7 @@ import {
   type Candidature,
 } from "@/lib/candidatures/types";
 import { ajouterJours, dansFuseau, jourLisible } from "@/lib/entretiens/dates";
-import { useEntretiens } from "@/lib/entretiens/store";
+import { useAujourdhui, useEntretiens } from "@/lib/entretiens/store";
 import {
   finEntretien,
   lienPourRejoindre,
@@ -50,11 +49,7 @@ export function AgendaView({ userId }: { userId: string }) {
   const [enCours, setEnCours] = useState<Rendezvous | null>(null);
   const [tousLesPasses, setTousLesPasses] = useState(false);
 
-  // Recalculée quand « maintenant » avance : la page peut rester ouverte la nuit.
-  const aujourdhui = useMemo(
-    () => (maintenant ? dateDuJourISO() : ""),
-    [maintenant],
-  );
+  const aujourdhui = useAujourdhui();
 
   const { enRetard, jours, passes } = useMemo(() => {
     const parId = new Map(candidatures.map((c) => [c.id, c]));

@@ -6,7 +6,7 @@ CDI) : où elles en sont, qui relancer et quand.
 *In short: an open-source job application tracker for students, built with Next.js and
 Supabase. The interface and documentation are in French.*
 
-![Tableau de bord de Landed : chiffres clés, répartition par statut et entonnoir](docs/captures/dashboard.png)
+![Tableau de bord de Landed : chiffres clés, bilan de la semaine, répartition par statut et entonnoir](docs/captures/dashboard.png)
 
 | Vue tableau | Vue Kanban |
 | --- | --- |
@@ -19,7 +19,12 @@ Supabase. The interface and documentation are in French.*
 - **Candidatures** : statut, dates, contacts, notes, lien de l'offre, CV utilisé, rangées
   par dossier.
 - **Deux vues** : tableau (recherche, filtres, tri) ou Kanban (glisser-déposer).
-- **Tableau de bord** : chiffres clés, répartition par statut, entonnoir.
+- **Tableau de bord** : chiffres clés, bilan de la semaine (ce qui avance, ce qui est à
+  faire, ce qui dort), entonnoir, et réponses obtenues par source et par CV.
+- **Messages** : modèles de relance, de remerciement ou de prise de contact, déjà remplis
+  avec la candidature. Landed ne les envoie pas : on les relit et on les envoie soi-même.
+- **Import et export** : reprendre un tableau Excel ou CSV existant, et repartir avec ses
+  données quand on veut.
 - **CV** : plusieurs versions, chacune associée aux candidatures où elle a servi.
 - **Agenda** : entretiens (visio, téléphone, sur place) et relances à venir, avec un lien
   pour les afficher dans Google Agenda, Apple Calendrier ou Outlook.
@@ -156,13 +161,15 @@ app/            Pages et routes serveur (Next.js, App Router)
 components/     Composants d'interface
 lib/            Accès aux données, calculs, Gmail
 supabase/       Structure de la base de données
+tests/          Tests automatiques des calculs (import, bilan, messages)
 ```
 
 Technologies : [Next.js](https://nextjs.org/), TypeScript,
 [Tailwind CSS](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/),
 [Supabase](https://supabase.com/).
 
-Avant de proposer une modification : `npm run lint` et `npm run build` doivent passer.
+Avant de proposer une modification : `npm run lint`, `npm test` et `npm run build` doivent
+passer.
 
 ## Signaler un problème
 

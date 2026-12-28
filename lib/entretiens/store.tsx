@@ -12,9 +12,11 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { dateDuJourISO } from "@/lib/candidatures/filtres";
 import { creerClientNavigateur } from "@/lib/supabase/client";
 import {
   insererEntretien,
@@ -121,4 +123,11 @@ export function useEntretiens() {
       "useEntretiens doit être utilisé à l'intérieur de <EntretiensProvider>.",
     );
   return contexte;
+}
+
+// Date du jour (« AAAA-MM-JJ »), recalculée quand « maintenant » avance : une page
+// laissée ouverte la nuit affiche les bonnes relances le lendemain.
+export function useAujourdhui(): string {
+  const { maintenant } = useEntretiens();
+  return useMemo(() => (maintenant ? dateDuJourISO() : ""), [maintenant]);
 }

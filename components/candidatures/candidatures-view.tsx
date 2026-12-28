@@ -24,7 +24,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LayoutGrid, List, Plus, Trash2, X } from "lucide-react";
+import {
+  FileDown,
+  FileUp,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,18 +46,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ImportDialog } from "@/components/import/import-dialog";
 import { useFormulaireCandidature } from "@/components/candidatures/use-formulaire-candidature";
 import { EchecChargement } from "@/components/candidatures/echec-chargement";
 import { TableauView } from "@/components/candidatures/tableau-view";
 import { KanbanView } from "@/components/candidatures/kanban-view";
 import { BarreOutilsCandidatures } from "@/components/candidatures/barre-outils-candidatures";
+import { useAujourdhui } from "@/lib/entretiens/store";
 import { cn } from "@/lib/utils";
+import {
+  candidaturesVersCsv,
+  telechargerTexte,
+} from "@/lib/candidatures/export";
 import { useCandidatures } from "@/lib/candidatures/store";
 import { useDossiers } from "@/lib/dossiers/store";
 import { useNouvellesReponses } from "@/lib/gmail/nouvelles-reponses";
 import {
   correspondRecherche,
-  dateDuJourISO,
   relanceAFaire,
   trierCandidatures,
   type ChampTri,
@@ -84,6 +104,9 @@ export function CandidaturesView() {
   const { ouvrirAjout, ouvrirModification, formulaire } =
     useFormulaireCandidature();
 
+  // Fenêtre d'import d'un tableau.
+  const [importOuvert, setImportOuvert] = useState(false);
+
   // Message affiché en haut de page quand une action (suppression, glisser-
   // déposer) a échoué. Les échecs du formulaire s'affichent dans celui-ci.
   const [erreurAction, setErreurAction] = useState<string | null>(null);
@@ -105,9 +128,9 @@ export function CandidaturesView() {
   const [champTri, setChampTri] = useState<ChampTri | null>(null);
   const [sensTri, setSensTri] = useState<SensTri>("asc");
 
-  // Date du jour (format "AAAA-MM-JJ"), calculée une seule fois. Sert à
-  // déterminer l'état des relances (en retard / aujourd'hui / à venir).
-  const [aujourdhui] = useState<string>(() => dateDuJourISO());
+  // Date du jour (format "AAAA-MM-JJ"). Sert à déterminer l'état des relances
+  // (en retard / aujourd'hui / à venir).
+  const aujourdhui = useAujourdhui();
 
   // Demande de suppression en masse (false = pas de demande en cours).
   const [confirmerSuppressionMultiple, setConfirmerSuppressionMultiple] =
@@ -306,6 +329,14 @@ export function CandidaturesView() {
     }
   }
 
+  // Exporte les candidatures du périmètre affiché (toutes, ou celles du dossier).
+  function exporter() {
+    telechargerTexte(
+      `landed-candidatures-${aujourdhui}.csv`,
+      candidaturesVersCsv(candidaturesAffichees, nomParDossierId),
+    );
+  }
+
   function libelleCandidatures(n: number): string {
     return n === 1 ? "1 candidature" : `${n} candidatures`;
   }
@@ -324,6 +355,34 @@ export function CandidaturesView() {
                 Ajouter<span className="max-sm:sr-only"> une candidature</span>
               </span>
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Importer ou exporter"
+                  title="Importer ou exporter"
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuItem
+                  disabled={!pretes}
+                  onSelect={() => setImportOuvert(true)}
+                >
+                  <FileUp className="size-4" />
+                  Importer un tableau
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={candidaturesAffichees.length === 0}
+                  onSelect={exporter}
+                >
+                  <FileDown className="size-4" />
+                  Exporter vers Excel (CSV)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
@@ -439,6 +498,8 @@ export function CandidaturesView() {
 
       {/* Formulaire d'ajout / de modification */}
       {formulaire}
+
+      <ImportDialog open={importOuvert} onOpenChange={setImportOuvert} />
 
       {/* Confirmation avant suppression d'une candidature */}
       <AlertDialog
