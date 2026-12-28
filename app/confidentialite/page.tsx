@@ -10,7 +10,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const DATE_MISE_A_JOUR = "24 décembre 2026";
+const DATE_MISE_A_JOUR = "28 décembre 2026";
 const EMAIL_CONTACT = "alexbct24@gmail.com";
 
 export const metadata: Metadata = {
@@ -170,10 +170,21 @@ export default function ConfidentialitePage() {
         <p>
           Vos données sont conservées tant que vous ne les supprimez pas. Vous
           pouvez supprimer vous-même vos candidatures, vos dossiers et vos CV
-          dans l&apos;application. Pour supprimer votre compte et toutes vos
-          données, ou pour en demander une copie ou une correction, écrivez à{" "}
-          <LienEmail /> depuis l&apos;adresse de votre compte. Vous recevrez une
-          réponse sous un mois au maximum.
+          dans l&apos;application.
+        </p>
+        <p>
+          Pour tout supprimer, ouvrez{" "}
+          <strong>Profil → Supprimer mon compte</strong>. L&apos;accès à Gmail est
+          révoqué chez Google, puis vos fichiers CV, vos candidatures, vos
+          dossiers et votre compte sont effacés définitivement. Si Google ne
+          répond pas à ce moment-là, la suppression se poursuit et Landed vous
+          invite à retirer l&apos;accès depuis votre compte Google.
+        </p>
+        <p>
+          Pour obtenir une copie ou une correction de vos données, ou si la
+          suppression ne fonctionne pas, écrivez à <LienEmail /> depuis
+          l&apos;adresse de votre compte. Vous recevrez une réponse sous un mois au
+          maximum.
         </p>
       </Rubrique>
 

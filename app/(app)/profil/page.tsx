@@ -2,12 +2,14 @@
 // Page Profil (URL « /profil »)
 // -------------------------------------------------------------------------
 // Espace personnel où l'utilisateur gère son CV (et, en option, d'autres
-// versions) et ses connexions (Gmail). Toute la partie interactive est dans
-// les composants ProfilView et Connexions.
+// versions), ses connexions (Gmail) et son compte. Toute la partie interactive
+// est dans les composants ProfilView, Connexions et SuppressionCompte.
 // =========================================================================
 
 import { Connexions } from "@/components/profil/connexions";
 import { ProfilView } from "@/components/profil/profil-view";
+import { SuppressionCompte } from "@/components/profil/suppression-compte";
+import { creerClientServeur } from "@/lib/supabase/server";
 
 export default async function ProfilPage({
   searchParams,
@@ -17,10 +19,16 @@ export default async function ProfilPage({
   // « ?gmail=… » : résultat transmis au retour de Google.
   const { gmail } = await searchParams;
 
+  const supabase = await creerClientServeur();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
     <>
       <ProfilView />
       <Connexions retour={typeof gmail === "string" ? gmail : null} />
+      {user?.email && <SuppressionCompte email={user.email} />}
     </>
   );
 }
