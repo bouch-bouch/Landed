@@ -10,6 +10,7 @@
 // =========================================================================
 
 import "server-only";
+import { ANCIENNE_ADRESSE, adresseDuSite } from "@/lib/adresse";
 import type { Echange } from "./types";
 
 const PERMISSION = "https://www.googleapis.com/auth/gmail.readonly";
@@ -29,15 +30,7 @@ const NB_TOURS_MAX = 10;
 
 // Adresses de Landed déclarées chez Google (retour après autorisation). Pour
 // installer sa propre version, renseigner APP_URL avec son adresse.
-const ORIGINES = [
-  "http://localhost:3000",
-  process.env.APP_URL || "https://landed-puce.vercel.app",
-].flatMap((adresse) =>
-  // Une adresse mal saisie (sans « https:// ») est ignorée.
-  /^https?:\/\//.test(adresse) && URL.canParse(adresse)
-    ? [new URL(adresse).origin]
-    : [],
-);
+const ORIGINES = ["http://localhost:3000", adresseDuSite() ?? ANCIENNE_ADRESSE];
 
 // Faux si la connexion Gmail, facultative, n'a pas été mise en place sur cette
 // installation : l'interface n'en parle alors pas.

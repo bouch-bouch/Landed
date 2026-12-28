@@ -21,6 +21,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { adresseDuSite } from "@/lib/adresse";
 import { dateDuJourISO } from "@/lib/candidatures/filtres";
 import { STATUTS_TERMINES } from "@/lib/candidatures/types";
 import { ajouterJours, dansFuseau } from "@/lib/entretiens/dates";
@@ -194,9 +195,9 @@ export async function GET(request: Request) {
     });
   }
 
-  // Lien vers l'app : on réutilise l'origine de la requête (le bon domaine en
-  // production, localhost en développement) — pas besoin de variable dédiée.
-  const origine = new URL(request.url).origin;
+  // Lien vers l'app : l'adresse du site si elle est renseignée, sinon celle de la
+  // requête. Vercel appelle cette route par son adresse technique, pas la nôtre.
+  const origine = adresseDuSite() ?? new URL(request.url).origin;
 
   const resend = new Resend(cleResend);
 
@@ -307,7 +308,7 @@ export async function GET(request: Request) {
       // Envoi via Resend. Si ça échoue, on loggue et on continue avec les
       // autres utilisateurs (un échec ne fait pas planter toute la route).
       const { error: erreurEnvoi } = await resend.emails.send({
-        from: "Landed <onboarding@resend.dev>",
+        from: process.env.EMAIL_EXPEDITEUR || "Landed <onboarding@resend.dev>",
         to: email,
         subject: objetEmail(entretiens),
         html: construireEmail({

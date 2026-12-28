@@ -116,8 +116,9 @@ relance depuis son tableau de bord (**Resume project**).
 3. Ajouter ces deux variables dans Vercel et relancer un déploiement.
 
 L'envoi a lieu chaque jour entre 7 h et 8 h UTC (réglage dans `vercel.json`). Sans
-nom de domaine vérifié, Resend n'envoie qu'à l'adresse de son propre compte ;
-l'expéditeur se change dans `app/api/cron/relances/route.ts`.
+nom de domaine vérifié, Resend n'envoie qu'à l'adresse de son propre compte. Une fois le
+domaine vérifié, renseigner l'expéditeur dans `EMAIL_EXPEDITEUR` et l'adresse du site dans
+`APP_URL`.
 
 ### Connexion Gmail
 

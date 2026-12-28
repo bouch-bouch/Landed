@@ -590,8 +590,13 @@ cascade », et tout nouveau stockage ajouté à `lib/compte/suppression.ts`.**
    migration doit aussi être ajoutée à ce fichier**, avec un `grant` explicite :
    depuis 2026, Supabase n'ouvre plus les nouvelles tables automatiquement.
 2. **Licence MIT** (`LICENSE`).
-3. **Adresse du site** → `APP_URL` (facultatif) : adresse déclarée chez Google.
-   Sans elle, `landed-puce.vercel.app`.
+3. **Adresse du site** → `APP_URL` (facultatif), lue par `lib/adresse.ts` : adresse
+   déclarée chez Google et liens des rappels. Sans elle, `landed-puce.vercel.app`.
+   Une fois `APP_URL` changée, les pages de l'ancienne adresse redirigent vers la
+   nouvelle (`next.config.ts`). **Ne jamais rediriger `/api`, ni dans le code ni
+   dans Vercel (Domains)** : la tâche quotidienne ne suit pas les redirections et
+   les liens d'agenda déjà copiés doivent répondre. Expéditeur des rappels :
+   `EMAIL_EXPEDITEUR`.
 4. **Limites du stockage** → `supabase/migration_limites_cv.sql` (à exécuter à la
    main) : 5 Mo et formats PDF/DOC/DOCX imposés par Supabase lui-même.
 5. **En-têtes de sécurité** → `next.config.ts` (Landed ne peut pas être affiché
