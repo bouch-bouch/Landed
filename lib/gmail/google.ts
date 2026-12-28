@@ -27,8 +27,14 @@ const NB_ADRESSES_PAR_RECHERCHE = 50;
 const NB_EMAILS_PAR_TOUR = 10;
 const NB_TOURS_MAX = 10;
 
-// Adresses de Landed déclarées chez Google (retour après autorisation).
-const ORIGINES = ["http://localhost:3000", "https://landed-puce.vercel.app"];
+// Adresses de Landed déclarées chez Google (retour après autorisation). Pour
+// installer sa propre version, renseigner APP_URL avec son adresse.
+const ORIGINES = [
+  "http://localhost:3000",
+  process.env.APP_URL || "https://landed-puce.vercel.app",
+].flatMap((adresse) =>
+  URL.canParse(adresse) ? [new URL(adresse).origin] : [],
+);
 
 // Google refuse le jeton : l'utilisateur doit reconnecter Gmail.
 export class AccesExpire extends Error {}

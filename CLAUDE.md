@@ -6,7 +6,7 @@ Ce fichier sert de mémoire de projet pour les sessions de travail avec Claude C
 ## But du projet
 
 **Landed** est une application web de **suivi de candidatures** (stages, alternances, CDI).
-C'est un projet personnel, destiné à devenir **open source**.
+C'est un projet personnel, destiné à devenir **open source** (licence MIT).
 L'objectif : centraliser ses candidatures, leur statut et les prochaines actions à mener.
 
 ## Travailler avec moi (important)
@@ -47,7 +47,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=...   # Clé PUBLIQUE uniquement (jamais de clé s
 ```
 
 Sur une nouvelle machine (ex : le Mac), il faut recréer ce `.env.local` : il n'est pas sur
-GitHub. Le schéma SQL de la base est dans `supabase/schema.sql`.
+GitHub. Modèle à remplir : `.env.example`. Base de données : `supabase/`.
 
 ## Charte graphique
 
@@ -468,10 +468,19 @@ ajouté. Cliquer dessus ouvre la candidature.
 4. **« Remplacer »** : message si le nouveau CV est en place mais que l'ancien
    n'a pas pu être supprimé.
 
-**À améliorer : prévenir quand le CV est utilisé par des candidatures.**
-« Remplacer » (Profil) supprime l'ancien CV : les candidatures qui l'utilisaient
-repassent à « Aucun » (`ON DELETE SET NULL`), sans avertissement. Ne pas traiter
-sans demande explicite.
+**CV utilisé par des candidatures : on prévient avant.** Aucun SQL. Réalisé :
+
+1. **« Remplacer »** (Profil) → si des candidatures utilisent l'ancien CV, une
+   fenêtre les nomme et propose « Garder l'ancien » (il passe dans « Autres
+   versions », chaque candidature conserve le CV réellement envoyé) ou
+   « Remplacer partout » (elles passent au nouveau, puis l'ancien est supprimé).
+   Aucune candidature liée : remplacement direct, comme avant.
+2. **« Supprimer »** → la confirmation indique les candidatures concernées.
+3. **Ordre des étapes** : jamais de suppression de l'ancien CV tant que ses
+   candidatures n'ont pas changé de CV. La liste est lue en base
+   (`listerCandidaturesUtilisantCv`), pas dans le magasin.
+4. Après toute suppression de CV utilisé, `recharger()` du magasin : sinon
+   l'enregistrement d'une candidature échouait jusqu'au rechargement de la page.
 
 **Connexion Gmail (lecture seule) et échanges par candidature.** Réalisé :
 
@@ -500,7 +509,7 @@ base, en cache ou dans les logs, aucune donnée envoyée à un tiers.
 Variables (`.env.local` ET Vercel) : `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GMAIL_TOKEN_KEY` (32 octets en base64, IDENTIQUE partout car la base est
 partagée), `SUPABASE_SERVICE_ROLE_KEY`. Adresses déclarées chez Google :
-`localhost:3000` et `landed-puce.vercel.app` (constante `ORIGINES`).
+`localhost:3000` et `APP_URL` (constante `ORIGINES`).
 
 > Limites : application Google en mode « Testing » → accès coupé au bout de
 > 7 jours (« Reconnecter Gmail »). Pour ouvrir à d'autres utilisateurs, Google
@@ -552,10 +561,41 @@ pour publier la connexion Gmail. Réalisé :
 **Règle : toute évolution de l'usage de Gmail ou des services tiers impose de
 mettre à jour `/confidentialite` (texte et date) AVANT la mise en ligne.**
 
-**À faire : bouton « Supprimer mon compte »** : candidatures, dossiers, fichiers
-CV, accès Gmail révoqué chez Google, puis compte. Supprimer le compte dans
-Supabase ne suffit pas : cela n'efface pas les fichiers CV et ne révoque pas
-l'accès Gmail. En attendant, les demandes reçues par email se traitent à la main.
+**Bouton « Supprimer mon compte ».** Aucun SQL. Réalisé :
+
+1. **Écran** → `components/profil/suppression-compte.tsx`, en bas de Profil.
+   L'email du compte doit être saisi pour activer le bouton.
+2. **Route** → `app/api/compte/supprimer/route.ts` (POST) et
+   `lib/compte/suppression.ts`. Ordre à conserver : accès Gmail révoqué, TOUS les
+   fichiers du dossier de l'utilisateur (même sans ligne dans `cvs`), puis le
+   compte ; la base efface le reste (« on delete cascade »).
+3. **Google ne répond pas** : la suppression continue et la page de connexion
+   invite à retirer l'accès depuis le compte Google. **Fichiers non
+   supprimables** : on s'arrête, le compte reste, on peut réessayer.
+
+**Règle : toute nouvelle table liée à un utilisateur doit être en « on delete
+cascade », et tout nouveau stockage ajouté à `lib/compte/suppression.ts`.**
+
+**Préparation à l'open source.** Réalisé :
+
+1. **Installation** → `README.md`, `.env.example` (sans aucune valeur) et
+   `supabase/installation_complete.sql` (projet neuf uniquement). **Toute nouvelle
+   migration doit aussi être ajoutée à ce fichier**, avec un `grant` explicite :
+   depuis 2026, Supabase n'ouvre plus les nouvelles tables automatiquement.
+2. **Licence MIT** (`LICENSE`).
+3. **Adresse du site** → `APP_URL` (facultatif) : adresse déclarée chez Google.
+   Sans elle, `landed-puce.vercel.app`.
+4. **Limites du stockage** → `supabase/migration_limites_cv.sql` (à exécuter à la
+   main) : 5 Mo et formats PDF/DOC/DOCX imposés par Supabase lui-même.
+5. **En-têtes de sécurité** → `next.config.ts` (Landed ne peut pas être affiché
+   dans une page d'un autre site).
+6. **Captures** → `docs/captures/`, toujours avec des données inventées.
+
+**Corrections d'affichage.** Formulaire : les lignes « Dossier » et « CV utilisé »
+ne débordent plus (noms longs coupés). Page : un tableau large défile dans son cadre
+(`md:min-w-0` dans `app-shell.tsx`). Boutons de suppression réellement rouges
+(`alert-dialog.tsx`). Date par défaut d'une candidature : date locale, et non UTC.
+**Le téléphone n'est pas encore pris en charge** (barre latérale fixe).
 
 Prochaine étape : **Phase 13** (à définir) — par ex. domaine d'envoi vérifié
 (Resend) + suivi « déjà notifié », export des données, édition du profil.
