@@ -19,6 +19,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { StatsDashboard } from "@/lib/candidatures/stats";
+import { useT } from "@/lib/i18n/contexte";
 
 type Chiffre = {
   label: string;
@@ -35,13 +36,14 @@ export function ChiffresCles({
   stats: StatsDashboard;
   pretes: boolean;
 }) {
+  const t = useT();
   const chiffres: Chiffre[] = [
-    { label: "Total candidatures", valeur: stats.total, icone: Briefcase },
-    { label: "En cours", valeur: stats.enCours, icone: Activity },
-    { label: "Entretiens", valeur: stats.entretiens, icone: Users },
-    { label: "Offres", valeur: stats.offres, icone: Award },
+    { label: t("Total candidatures"), valeur: stats.total, icone: Briefcase },
+    { label: t("En cours"), valeur: stats.enCours, icone: Activity },
+    { label: t("Entretiens"), valeur: stats.entretiens, icone: Users },
+    { label: t("Offres"), valeur: stats.offres, icone: Award },
     {
-      label: "Relances à faire",
+      label: t("Relances à faire"),
       valeur: stats.relances,
       icone: BellRing,
       accentSiPositif: true,

@@ -14,24 +14,26 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { reverifierReponses } from "@/lib/gmail/nouvelles-reponses";
 import type { RetourGmail, StatutGmail } from "@/lib/gmail/types";
+import { useT } from "@/lib/i18n/contexte";
+import { aTraduire } from "@/lib/i18n/traduire";
 
 type Message = { ton: "succes" | "erreur"; texte: string };
 
 // Message affiché au retour de Google.
 const MESSAGES_RETOUR: Record<RetourGmail, Message> = {
-  ok: { ton: "succes", texte: "Gmail est connecté." },
+  ok: { ton: "succes", texte: aTraduire("Gmail est connecté.") },
   refuse: {
     ton: "erreur",
     texte:
-      "Gmail n'a pas été connecté : l'accès en lecture n'a pas été accordé.",
+      aTraduire("Gmail n'a pas été connecté : l'accès en lecture n'a pas été accordé."),
   },
   lien_expire: {
     ton: "erreur",
-    texte: "La demande de connexion n'est plus valable. Recommencez.",
+    texte: aTraduire("La demande de connexion n'est plus valable. Recommencez."),
   },
   erreur: {
     ton: "erreur",
-    texte: "La connexion à Gmail a échoué. Réessayez dans un instant.",
+    texte: aTraduire("La connexion à Gmail a échoué. Réessayez dans un instant."),
   },
 };
 
@@ -42,6 +44,7 @@ async function lireStatut(): Promise<StatutGmail> {
 }
 
 export function Connexions({ retour }: { retour: string | null }) {
+  const t = useT();
   const [statut, setStatut] = useState<StatutGmail | null>(null);
   const [echec, setEchec] = useState(false);
   const [tentative, setTentative] = useState(0);
@@ -89,18 +92,18 @@ export function Connexions({ retour }: { retour: string | null }) {
           ? {
               ton: "erreur",
               texte:
-                "Gmail est déconnecté de Landed, mais l'accès n'a pas pu être révoqué chez Google. Retirez Landed depuis myaccount.google.com/permissions.",
+                t("Gmail est déconnecté de Landed, mais l'accès n'a pas pu être révoqué chez Google. Retirez Landed depuis myaccount.google.com/permissions."),
             }
           : {
               ton: "succes",
-              texte: "Gmail est déconnecté et l'accès a été révoqué.",
+              texte: t("Gmail est déconnecté et l'accès a été révoqué."),
             },
       );
     } catch {
       setMessage({
         ton: "erreur",
         texte:
-          "La déconnexion a échoué : Gmail est toujours connecté. Vérifiez votre connexion et réessayez.",
+          t("La déconnexion a échoué : Gmail est toujours connecté. Vérifiez votre connexion et réessayez."),
       });
     } finally {
       setDeconnexionEnCours(false);
@@ -110,16 +113,15 @@ export function Connexions({ retour }: { retour: string | null }) {
   return (
     <section className="mt-12">
       <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
-        Connexions
+        {t("Connexions")}
       </h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Retrouvez dans chaque candidature les emails échangés avec vos contacts,
-        et repérez les nouvelles réponses dès l&apos;ouverture de Landed.{" "}
+        {t("Retrouvez dans chaque candidature les emails échangés avec vos contacts, et repérez les nouvelles réponses dès l'ouverture de Landed.")}{" "}
         <Link
           href="/confidentialite"
           className="underline underline-offset-4 hover:text-foreground"
         >
-          Confidentialité
+          {t("Confidentialité")}
         </Link>
       </p>
 
@@ -132,7 +134,7 @@ export function Connexions({ retour }: { retour: string | null }) {
               : "mb-4 rounded-lg bg-success/10 px-4 py-3 text-sm text-success"
           }
         >
-          {message.texte}
+          {t(message.texte)}
         </p>
       )}
 
@@ -146,16 +148,16 @@ export function Connexions({ retour }: { retour: string | null }) {
             <p className="font-medium text-foreground">Gmail</p>
             <p className="mt-0.5 text-xs wrap-anywhere text-muted-foreground">
               {echec
-                ? "L'état de la connexion n'a pas pu être chargé."
+                ? t("L'état de la connexion n'a pas pu être chargé.")
                 : !statut
-                  ? "Chargement…"
+                  ? t("Chargement…")
                   : statut.connecte
                     ? statut.email
-                    : "Lecture seule. Vos emails ne sont jamais enregistrés dans Landed."}
+                    : t("Lecture seule. Vos emails ne sont jamais enregistrés dans Landed.")}
             </p>
             {statut?.expiree && (
               <p className="mt-1 text-xs text-danger">
-                L&apos;accès a expiré : reconnectez Gmail.
+                {t("L'accès a expiré : reconnectez Gmail.")}
               </p>
             )}
           </div>
@@ -164,13 +166,13 @@ export function Connexions({ retour }: { retour: string | null }) {
             {echec && (
               <Button variant="outline" size="sm" onClick={reessayer}>
                 <RefreshCw className="size-4" />
-                Réessayer
+                {t("Réessayer")}
               </Button>
             )}
             {statut && (!statut.connecte || statut.expiree) && (
               <form method="post" action="/api/gmail/connecter">
                 <Button type="submit" size="sm">
-                  {statut.expiree ? "Reconnecter Gmail" : "Connecter Gmail"}
+                  {statut.expiree ? t("Reconnecter Gmail") : t("Connecter Gmail")}
                 </Button>
               </form>
             )}
@@ -184,7 +186,7 @@ export function Connexions({ retour }: { retour: string | null }) {
                 {deconnexionEnCours && (
                   <Loader2 className="size-4 animate-spin" />
                 )}
-                Déconnecter
+                {t("Déconnecter")}
               </Button>
             )}
           </div>

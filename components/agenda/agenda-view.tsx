@@ -32,6 +32,8 @@ import {
   type Entretien,
 } from "@/lib/entretiens/types";
 import { cn } from "@/lib/utils";
+import { dateCourte } from "@/lib/i18n/dates";
+import { useT } from "@/lib/i18n/contexte";
 
 type Rendezvous = { entretien: Entretien; candidature: Candidature };
 type Jour = { date: string; rendezvous: Rendezvous[]; relances: Candidature[] };
@@ -39,6 +41,7 @@ type Jour = { date: string; rendezvous: Rendezvous[]; relances: Candidature[] };
 const NB_PASSES = 10;
 
 export function AgendaView({ userId }: { userId: string }) {
+  const t = useT();
   const donnees = useCandidatures();
   const agenda = useEntretiens();
   const { candidatures } = donnees;
@@ -103,24 +106,24 @@ export function AgendaView({ userId }: { userId: string }) {
   }
 
   function titreJour(date: string): string {
-    const lisible = jourLisible(date, aujourdhui);
-    if (date === aujourdhui) return `Aujourd'hui, ${lisible}`;
-    if (date === ajouterJours(aujourdhui, 1)) return `Demain, ${lisible}`;
+    const lisible = jourLisible(date, aujourdhui, t.langue);
+    if (date === aujourdhui) return t("Aujourd'hui, {lisible}", { lisible });
+    if (date === ajouterJours(aujourdhui, 1)) return t("Demain, {lisible}", { lisible });
     return lisible.charAt(0).toUpperCase() + lisible.slice(1);
   }
 
   return (
     <div>
       <PageHeader
-        title="Agenda"
-        description="Vos entretiens et vos relances à venir."
+        title={t("Agenda")}
+        description={t("Vos entretiens et vos relances à venir.")}
         action={
           <Button
             onClick={() => ouvrirEntretien(null)}
             disabled={!pret || candidatures.length === 0}
           >
             <Plus className="size-4" />
-            Ajouter un entretien
+            {t("Ajouter un entretien")}
           </Button>
         }
       />
@@ -131,7 +134,7 @@ export function AgendaView({ userId }: { userId: string }) {
           className="rounded-lg border border-border bg-card px-6 py-12 text-center text-sm"
         >
           <p className="text-danger">
-            Votre agenda n&apos;a pas pu être chargé. Vérifiez votre connexion.
+            {t("Votre agenda n'a pas pu être chargé. Vérifiez votre connexion.")}
           </p>
           <Button
             variant="outline"
@@ -141,26 +144,26 @@ export function AgendaView({ userId }: { userId: string }) {
               if (agenda.chargementEchoue) void agenda.recharger();
             }}
           >
-            Réessayer
+            {t("Réessayer")}
           </Button>
         </div>
       ) : !pret ? (
         <p className="py-12 text-center text-sm text-muted-foreground">
-          Chargement de votre agenda…
+          {t("Chargement de votre agenda…")}
         </p>
       ) : (
         <>
           {rienAVenir && (
             <p className="rounded-lg border border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
               {candidatures.length === 0
-                ? "Rien à venir. Ajoutez d'abord une candidature, puis ses entretiens."
-                : "Rien à venir. Ajoutez un entretien, ou une date de prochaine action dans une candidature."}
+                ? t("Rien à venir. Ajoutez d'abord une candidature, puis ses entretiens.")
+                : t("Rien à venir. Ajoutez un entretien, ou une date de prochaine action dans une candidature.")}
             </p>
           )}
 
           <div className="flex flex-col gap-8">
             {enRetard.length > 0 && (
-              <Bloc titre="En retard" alerte>
+              <Bloc titre={t("En retard")} alerte>
                 {enRetard.map((c) => (
                   <LigneRelance
                     key={c.id}
@@ -190,7 +193,7 @@ export function AgendaView({ userId }: { userId: string }) {
               </Bloc>
             ))}
             {passes.length > 0 && (
-              <Bloc titre="Entretiens passés">
+              <Bloc titre={t("Entretiens passés")}>
                 {(tousLesPasses ? passes : passes.slice(0, NB_PASSES)).map(
                   (r) => (
                     <LigneEntretien
@@ -199,6 +202,7 @@ export function AgendaView({ userId }: { userId: string }) {
                       jour={jourLisible(
                         dansFuseau(r.entretien.debut, r.entretien.fuseau).date,
                         aujourdhui,
+                        t.langue,
                       )}
                       onOuvrir={() => ouvrirEntretien(r)}
                     />
@@ -214,7 +218,7 @@ export function AgendaView({ userId }: { userId: string }) {
               className="mt-2"
               onClick={() => setTousLesPasses(true)}
             >
-              Afficher les {passes.length} entretiens passés
+              {t("Afficher les {n} entretiens passés", { n: passes.length })}
             </Button>
           )}
 
@@ -268,6 +272,7 @@ function LigneEntretien({
   jour?: string; // Pour un entretien passé, hors d'un bloc daté
   onOuvrir: () => void;
 }) {
+  const t = useT();
   const lien = jour ? null : lienPourRejoindre(entretien);
   const appel = lien?.startsWith("tel:");
   return (
@@ -288,16 +293,16 @@ function LigneEntretien({
             {jour && (
               <span className="inline-block first-letter:uppercase">{jour}</span>
             )}
-            {jour && " à "}
+            {jour && t(" à ")}
             <HeureEntretien entretien={entretien} />
           </span>
           <span className="mt-0.5 block wrap-anywhere">
-            Entretien — {candidature.entreprise}
+            {t("Entretien — {entreprise}", { entreprise: candidature.entreprise })}
           </span>
           <span className="mt-0.5 block text-xs wrap-anywhere text-muted-foreground">
             {[
               candidature.poste,
-              entretien.format,
+              t(entretien.format),
               entretien.interlocuteurs,
               // Une adresse est utile d'un coup d'œil ; un lien a son bouton.
               !lien && !jour && entretien.lieu,
@@ -318,7 +323,7 @@ function LigneEntretien({
             ) : (
               <ExternalLink className="size-4" />
             )}
-            {appel ? "Appeler" : "Rejoindre"}
+            {appel ? t("Appeler") : t("Rejoindre")}
           </a>
         </Button>
       )}
@@ -335,7 +340,8 @@ function LigneRelance({
   enRetard?: boolean;
   onOuvrir: () => void;
 }) {
-  const [, mois, jour] = candidature.dateProchaineAction.split("-");
+  const t = useT();
+  
   return (
     <li>
       <button
@@ -351,11 +357,12 @@ function LigneRelance({
         />
         <span className="min-w-0">
           <span className="block font-medium wrap-anywhere">
-            {candidature.prochaineAction || "Relancer"} —{" "}
+            {candidature.prochaineAction || t("Relancer")} —{" "}
             {candidature.entreprise}
           </span>
           <span className="mt-0.5 block text-xs wrap-anywhere text-muted-foreground">
-            {enRetard && `Prévu le ${jour}/${mois} · `}
+            {enRetard &&
+              `${t("Prévu le {date}", { date: dateCourte(candidature.dateProchaineAction, t.langue) })} · `}
             {candidature.poste}
           </span>
         </span>

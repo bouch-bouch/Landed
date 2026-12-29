@@ -5,6 +5,8 @@
 // fournisseur de l'agenda.
 // =========================================================================
 
+import type { Langue } from "@/lib/i18n/langues";
+import { traducteur } from "@/lib/i18n/traduire";
 import { finEntretien, type Entretien } from "./types";
 
 type EntretienAgenda = Omit<Entretien, "notes" | "candidatureId"> & {
@@ -49,14 +51,16 @@ const horodatage = (moment: number) =>
 export function genererIcs(
   entretiens: EntretienAgenda[],
   maintenant: number,
+  langue: Langue,
 ): string {
+  const t = traducteur(langue);
   const lignes = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Landed//Agenda//FR",
+    `PRODID:-//Landed//Agenda//${langue.toUpperCase()}`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:Landed — Entretiens",
+    `X-WR-CALNAME:${t("Landed — Entretiens")}`,
     // Fréquence de mise à jour souhaitée (chaque agenda reste libre).
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",
@@ -64,8 +68,8 @@ export function genererIcs(
   for (const e of entretiens) {
     const description = [
       e.poste,
-      `Format : ${e.format}`,
-      e.interlocuteurs && `Avec : ${e.interlocuteurs}`,
+      t("Format : {format}", { format: t(e.format) }),
+      e.interlocuteurs && t("Avec : {noms}", { noms: e.interlocuteurs }),
     ].filter(Boolean);
     lignes.push(
       "BEGIN:VEVENT",
@@ -73,7 +77,7 @@ export function genererIcs(
       `DTSTAMP:${horodatage(maintenant)}`,
       `DTSTART:${horodatage(Date.parse(e.debut))}`,
       `DTEND:${horodatage(finEntretien(e))}`,
-      `SUMMARY:${echapper(`Entretien — ${e.entreprise}`)}`,
+      `SUMMARY:${echapper(t("Entretien — {entreprise}", { entreprise: e.entreprise }))}`,
       `DESCRIPTION:${echapper(description.join("\n"))}`,
       ...(e.lieu ? [`LOCATION:${echapper(e.lieu)}`] : []),
       "END:VEVENT",

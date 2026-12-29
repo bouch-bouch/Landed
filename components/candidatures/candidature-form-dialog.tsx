@@ -52,6 +52,8 @@ import { lireCvDeCandidature } from "@/lib/candidatures/db";
 import { useDossiers } from "@/lib/dossiers/store";
 import { genererLienTelechargement, listerCvs } from "@/lib/cvs/db";
 import { trouverCvPrincipal, type Cv } from "@/lib/cvs/types";
+import { aTraduire } from "@/lib/i18n/traduire";
+import { useT } from "@/lib/i18n/contexte";
 
 // Valeur sentinelle pour l'option « Non classé » (le composant Select de
 // Radix interdit la valeur "" ; on utilise une chaîne réservée).
@@ -61,7 +63,9 @@ const VALEUR_SANS_DOSSIER = "__sans_dossier__";
 const VALEUR_SANS_CV = "__sans_cv__";
 
 // Message affiché sous un email de contact invalide.
-const MESSAGE_EMAIL_INVALIDE = "Email invalide (ex. : nom@entreprise.com)";
+const MESSAGE_EMAIL_INVALIDE = aTraduire(
+  "Email invalide (ex. : nom@entreprise.com)",
+);
 
 // Valeurs de départ pour une NOUVELLE candidature.
 function valeursParDefaut(): CandidatureSansId {
@@ -106,6 +110,7 @@ export function CandidatureFormDialog({
   onEnregistrer,
   onStatutEnregistre,
 }: Props) {
+  const t = useT();
   // On est en mode « modification » si une candidature de départ est fournie.
   const modeModification = candidatureInitiale !== null;
 
@@ -250,7 +255,7 @@ export function CandidatureFormDialog({
       lien.remove();
     } catch (e) {
       console.error("Échec de la génération du lien :", e);
-      setErreurAction("Le téléchargement du CV a échoué. Réessayez.");
+      setErreurAction(t("Le téléchargement du CV a échoué. Réessayez."));
     } finally {
       setLienCvEnCours(false);
     }
@@ -306,7 +311,7 @@ export function CandidatureFormDialog({
     } catch (e) {
       console.error("Échec de la création du dossier :", e);
       setErreurAction(
-        "Le dossier n'a pas été créé. Vérifiez votre connexion et réessayez.",
+        t("Le dossier n'a pas été créé. Vérifiez votre connexion et réessayez."),
       );
     } finally {
       setCreationDossierEnCours(false);
@@ -322,25 +327,27 @@ export function CandidatureFormDialog({
     // Vérifie les champs obligatoires (sans espaces superflus).
     const nouvellesErreurs: typeof erreurs = {};
     if (!valeurs.entreprise.trim())
-      nouvellesErreurs.entreprise = "L'entreprise est obligatoire.";
+      nouvellesErreurs.entreprise = t("L'entreprise est obligatoire.");
     if (!valeurs.poste.trim())
-      nouvellesErreurs.poste = "Le poste est obligatoire.";
+      nouvellesErreurs.poste = t("Le poste est obligatoire.");
 
     // Complète le lien de l'offre (« www.… » → « https://www.… »).
     const lienOffre = normaliserLien(valeurs.lienOffre);
     if (lienOffre === null)
-      nouvellesErreurs.lienOffre = "Lien invalide (ex. : https://entreprise.com/offre)";
+      nouvellesErreurs.lienOffre = t(
+        "Lien invalide (ex. : https://entreprise.com/offre)",
+      );
 
     // Vérifie les emails de contact (facultatifs, mais valides si renseignés).
     const contactEmail = valeurs.contactEmail.trim();
     if (!emailValide(contactEmail))
-      nouvellesErreurs.contactEmail = MESSAGE_EMAIL_INVALIDE;
+      nouvellesErreurs.contactEmail = t(MESSAGE_EMAIL_INVALIDE);
     const lignesInvalides = valeurs.autresContacts.flatMap((contact, i) =>
       emailValide(contact.email.trim()) ? [] : [i],
     );
     if (lignesInvalides.length > 0)
       nouvellesErreurs.autresContacts = Object.fromEntries(
-        lignesInvalides.map((i) => [i, MESSAGE_EMAIL_INVALIDE]),
+        lignesInvalides.map((i) => [i, t(MESSAGE_EMAIL_INVALIDE)]),
       );
 
     if (Object.keys(nouvellesErreurs).length > 0) {
@@ -384,7 +391,7 @@ export function CandidatureFormDialog({
       onOpenChange(false);
     } catch {
       setErreurAction(
-        "L'enregistrement a échoué. Votre saisie est conservée : vérifiez votre connexion et réessayez.",
+        t("L'enregistrement a échoué. Votre saisie est conservée : vérifiez votre connexion et réessayez."),
       );
     } finally {
       setEnregistrementEnCours(false);
@@ -421,11 +428,11 @@ export function CandidatureFormDialog({
         <DialogHeader className="px-6 pt-6 pb-4">
           <DialogTitle className="text-lg">
             {modeModification
-              ? "Modifier la candidature"
-              : "Ajouter une candidature"}
+              ? t("Modifier la candidature")
+              : t("Ajouter une candidature")}
           </DialogTitle>
           <DialogDescription>
-            Les champs marqués d&apos;un astérisque (*) sont obligatoires.
+            {t("Les champs marqués d'un astérisque (*) sont obligatoires.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -443,13 +450,13 @@ export function CandidatureFormDialog({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Entreprise (obligatoire) */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entreprise">Entreprise *</Label>
+                <Label htmlFor="entreprise">{t("Entreprise *")}</Label>
                 <Input
                   id="entreprise"
                   value={valeurs.entreprise}
                   onChange={(e) => majChamp("entreprise", e.target.value)}
                   aria-invalid={!!erreurs.entreprise}
-                  placeholder="Ex : Doctolib"
+                  placeholder={t("Ex : Doctolib")}
                 />
                 {erreurs.entreprise && (
                   <p className="text-xs text-danger">{erreurs.entreprise}</p>
@@ -458,13 +465,13 @@ export function CandidatureFormDialog({
 
               {/* Poste (obligatoire) */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="poste">Poste / intitulé *</Label>
+                <Label htmlFor="poste">{t("Poste / intitulé *")}</Label>
                 <Input
                   id="poste"
                   value={valeurs.poste}
                   onChange={(e) => majChamp("poste", e.target.value)}
                   aria-invalid={!!erreurs.poste}
-                  placeholder="Ex : Développeur front-end"
+                  placeholder={t("Ex : Développeur front-end")}
                 />
                 {erreurs.poste && (
                   <p className="text-xs text-danger">{erreurs.poste}</p>
@@ -473,7 +480,7 @@ export function CandidatureFormDialog({
 
               {/* Type de contrat */}
               <div className="flex flex-col gap-1.5">
-                <Label>Type de contrat</Label>
+                <Label>{t("Type de contrat")}</Label>
                 <Select
                   value={valeurs.typeContrat}
                   onValueChange={(v) =>
@@ -486,7 +493,7 @@ export function CandidatureFormDialog({
                   <SelectContent>
                     {TYPES_CONTRAT.map((option) => (
                       <SelectItem key={option} value={option}>
-                        {option}
+                        {t(option)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -495,18 +502,18 @@ export function CandidatureFormDialog({
 
               {/* Localisation */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="localisation">Localisation</Label>
+                <Label htmlFor="localisation">{t("Localisation")}</Label>
                 <Input
                   id="localisation"
                   value={valeurs.localisation}
                   onChange={(e) => majChamp("localisation", e.target.value)}
-                  placeholder="Ex : Paris, Télétravail"
+                  placeholder={t("Ex : Paris, Télétravail")}
                 />
               </div>
 
               {/* Statut */}
               <div className="flex flex-col gap-1.5">
-                <Label>Statut</Label>
+                <Label>{t("Statut")}</Label>
                 <Select
                   value={valeurs.statut}
                   onValueChange={(v) =>
@@ -519,7 +526,7 @@ export function CandidatureFormDialog({
                   <SelectContent>
                     {STATUTS.map((option) => (
                       <SelectItem key={option} value={option}>
-                        {option}
+                        {t(option)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -528,7 +535,7 @@ export function CandidatureFormDialog({
 
               {/* Date de candidature */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="dateCandidature">Date de candidature</Label>
+                <Label htmlFor="dateCandidature">{t("Date de candidature")}</Label>
                 <Input
                   id="dateCandidature"
                   type="date"
@@ -543,7 +550,7 @@ export function CandidatureFormDialog({
                   (ex. « Site carrière », « Cooptation »), on l'ajoute en tête
                   pour qu'elle reste affichable et qu'on ne la perde pas. */}
               <div className="flex flex-col gap-1.5">
-                <Label>Source</Label>
+                <Label>{t("Source")}</Label>
                 <Select
                   value={valeurs.source}
                   onValueChange={(v) =>
@@ -564,7 +571,7 @@ export function CandidatureFormDialog({
                       )}
                     {SOURCES.map((option) => (
                       <SelectItem key={option} value={option}>
-                        {option}
+                        {t(option)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -573,7 +580,7 @@ export function CandidatureFormDialog({
 
               {/* Niveau d'intérêt */}
               <div className="flex flex-col gap-1.5">
-                <Label>Niveau d&apos;intérêt</Label>
+                <Label>{t("Niveau d'intérêt")}</Label>
                 <Select
                   value={valeurs.niveauInteret}
                   onValueChange={(v) =>
@@ -589,7 +596,7 @@ export function CandidatureFormDialog({
                   <SelectContent>
                     {NIVEAUX_INTERET.map((option) => (
                       <SelectItem key={option} value={option}>
-                        {option}
+                        {t(option)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -598,19 +605,19 @@ export function CandidatureFormDialog({
 
               {/* Prochaine action */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="prochaineAction">Prochaine action</Label>
+                <Label htmlFor="prochaineAction">{t("Prochaine action")}</Label>
                 <Input
                   id="prochaineAction"
                   value={valeurs.prochaineAction}
                   onChange={(e) => majChamp("prochaineAction", e.target.value)}
-                  placeholder="Ex : Relancer le recruteur"
+                  placeholder={t("Ex : Relancer le recruteur")}
                 />
               </div>
 
               {/* Date de la prochaine action */}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="dateProchaineAction">
-                  Date de la prochaine action
+                  {t("Date de la prochaine action")}
                 </Label>
                 <Input
                   id="dateProchaineAction"
@@ -624,18 +631,18 @@ export function CandidatureFormDialog({
 
               {/* Rémunération (optionnel) */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="remuneration">Rémunération</Label>
+                <Label htmlFor="remuneration">{t("Rémunération")}</Label>
                 <Input
                   id="remuneration"
                   value={valeurs.remuneration}
                   onChange={(e) => majChamp("remuneration", e.target.value)}
-                  placeholder="Ex : 1300 € / mois"
+                  placeholder={t("Ex : 1300 € / mois")}
                 />
               </div>
 
               {/* Lien vers l'offre (optionnel) */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="lienOffre">Lien vers l&apos;offre</Label>
+                <Label htmlFor="lienOffre">{t("Lien vers l'offre")}</Label>
                 <Input
                   id="lienOffre"
                   // Comme pour les emails : pas de « type="url" », sinon le
@@ -653,12 +660,12 @@ export function CandidatureFormDialog({
 
               {/* Contact : nom (optionnel) */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contactNom">Contact — nom</Label>
+                <Label htmlFor="contactNom">{t("Contact — nom")}</Label>
                 <Input
                   id="contactNom"
                   value={valeurs.contactNom}
                   onChange={(e) => majChamp("contactNom", e.target.value)}
-                  placeholder="Ex : Camille Martin"
+                  placeholder={t("Ex : Camille Martin")}
                 />
               </div>
 
@@ -667,7 +674,7 @@ export function CandidatureFormDialog({
                   Champ « text » et non « email » : le navigateur afficherait
                   sinon son propre message, dans sa langue, avant le nôtre. */}
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contactEmail">Contact — email</Label>
+                <Label htmlFor="contactEmail">{t("Contact — email")}</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="contactEmail"
@@ -675,14 +682,14 @@ export function CandidatureFormDialog({
                     value={valeurs.contactEmail}
                     onChange={(e) => majChamp("contactEmail", e.target.value)}
                     aria-invalid={!!erreurs.contactEmail}
-                    placeholder="prenom.nom@entreprise.com"
+                    placeholder={t("prenom.nom@entreprise.com")}
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    title="Ajouter un contact"
-                    aria-label="Ajouter un contact"
+                    title={t("Ajouter un contact")}
+                    aria-label={t("Ajouter un contact")}
                     onClick={ajouterContact}
                   >
                     <Plus className="size-4 text-muted-foreground" />
@@ -704,8 +711,8 @@ export function CandidatureFormDialog({
                       onChange={(e) =>
                         majContact(index, { nom: e.target.value })
                       }
-                      aria-label={`Contact ${index + 2} — nom`}
-                      placeholder="Nom"
+                      aria-label={t("Contact {n} — nom", { n: index + 2 })}
+                      placeholder={t("Nom")}
                       // Une ligne vide vient d'être ajoutée : on y place le curseur.
                       autoFocus={!contact.nom && !contact.email}
                     />
@@ -718,16 +725,16 @@ export function CandidatureFormDialog({
                           onChange={(e) =>
                             majContact(index, { email: e.target.value })
                           }
-                          aria-label={`Contact ${index + 2} — email`}
+                          aria-label={t("Contact {n} — email", { n: index + 2 })}
                           aria-invalid={!!erreur}
-                          placeholder="Email"
+                          placeholder={t("Email")}
                         />
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          title="Retirer ce contact"
-                          aria-label={`Retirer le contact ${index + 2}`}
+                          title={t("Retirer ce contact")}
+                          aria-label={t("Retirer le contact {n}", { n: index + 2 })}
                           onClick={() => retirerContact(index)}
                         >
                           <X className="size-4 text-muted-foreground" />
@@ -746,7 +753,7 @@ export function CandidatureFormDialog({
                   créer un dossier sans quitter le formulaire ; le dossier
                   créé est automatiquement sélectionné. */}
               <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label>Dossier</Label>
+                <Label>{t("Dossier")}</Label>
                 {creationDossierOuverte ? (
                   // Mini-champ de création
                   <div className="flex items-center gap-2">
@@ -754,7 +761,7 @@ export function CandidatureFormDialog({
                       id="nouveauDossier"
                       value={nouveauDossierNom}
                       onChange={(e) => setNouveauDossierNom(e.target.value)}
-                      placeholder="Nom du nouveau dossier"
+                      placeholder={t("Nom du nouveau dossier")}
                       autoFocus
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -772,13 +779,13 @@ export function CandidatureFormDialog({
                       onClick={creerDossierEtSelectionner}
                       disabled={!nouveauDossierNom.trim() || occupe}
                     >
-                      Créer
+                      {t("Créer")}
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Annuler la création du dossier"
+                      aria-label={t("Annuler la création du dossier")}
                       onClick={() => {
                         setCreationDossierOuverte(false);
                         setNouveauDossierNom("");
@@ -804,7 +811,7 @@ export function CandidatureFormDialog({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={VALEUR_SANS_DOSSIER}>
-                          Non classé
+                          {t("Non classé")}
                         </SelectItem>
                         {dossiers.map((dossier) => (
                           <SelectItem key={dossier.id} value={dossier.id}>
@@ -819,7 +826,7 @@ export function CandidatureFormDialog({
                       onClick={() => setCreationDossierOuverte(true)}
                     >
                       <Plus className="size-4" />
-                      Nouveau
+                      {t("Nouveau")}
                     </Button>
                   </div>
                 )}
@@ -830,28 +837,28 @@ export function CandidatureFormDialog({
                   Si aucun CV : message discret + lien vers /profil. Si un CV est
                   choisi : petit lien « Télécharger » (lien signé temporaire). */}
               <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label>CV utilisé</Label>
+                <Label>{t("CV utilisé")}</Label>
                 {etatCvs === "echec" ? (
                   <p className="text-sm text-danger">
-                    Vos CV n&apos;ont pas pu être chargés.{" "}
+                    {t("Vos CV n'ont pas pu être chargés.")}{" "}
                     <button
                       type="button"
                       onClick={rechargerCvs}
                       className="font-medium underline"
                     >
-                      Réessayer
+                      {t("Réessayer")}
                     </button>
                   </p>
                 ) : etatCvs === "chargement" && cvs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Chargement…</p>
+                  <p className="text-sm text-muted-foreground">{t("Chargement…")}</p>
                 ) : cvs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Aucun CV —{" "}
+                    {t("Aucun CV —")}{" "}
                     <Link
                       href="/profil"
                       className="text-primary hover:underline"
                     >
-                      ajoutez-en un dans Profil
+                      {t("ajoutez-en un dans Profil")}
                     </Link>
                     .
                   </p>
@@ -865,7 +872,7 @@ export function CandidatureFormDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={VALEUR_SANS_CV}>Aucun</SelectItem>
+                        <SelectItem value={VALEUR_SANS_CV}>{t("Aucun")}</SelectItem>
                         {cvs.map((cv) => (
                           <SelectItem key={cv.id} value={cv.id}>
                             {cv.label || cv.fileName}
@@ -882,7 +889,7 @@ export function CandidatureFormDialog({
                         disabled={lienCvEnCours}
                       >
                         <Download className="size-4" />
-                        Télécharger
+                        {t("Télécharger")}
                       </Button>
                     )}
                   </div>
@@ -891,12 +898,12 @@ export function CandidatureFormDialog({
 
               {/* Notes (sur toute la largeur) */}
               <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label htmlFor="notes">Notes</Label>
+                <Label htmlFor="notes">{t("Notes")}</Label>
                 <Textarea
                   id="notes"
                   value={valeurs.notes}
                   onChange={(e) => majChamp("notes", e.target.value)}
-                  placeholder="Impressions, points à retenir, questions à poser…"
+                  placeholder={t("Impressions, points à retenir, questions à poser…")}
                   rows={4}
                 />
               </div>
@@ -919,7 +926,7 @@ export function CandidatureFormDialog({
               {candidatureInitiale && (
                 <section className="min-w-0 sm:col-span-2">
                   <div className="flex min-h-7 items-center justify-between gap-2">
-                    <h3 className="text-sm font-medium">Messages</h3>
+                    <h3 className="text-sm font-medium">{t("Messages")}</h3>
                     <Button
                       type="button"
                       variant="ghost"
@@ -927,12 +934,11 @@ export function CandidatureFormDialog({
                       onClick={() => setMessageOuvert(true)}
                     >
                       <PenLine className="size-4" />
-                      Écrire un message
+                      {t("Écrire un message")}
                     </Button>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Relance, remerciement, prise de contact : des modèles déjà
-                    remplis, à adapter.
+                    {t("Relance, remerciement, prise de contact : des modèles déjà remplis, à adapter.")}
                   </p>
                   <MessageDialog
                     open={messageOuvert}
@@ -973,14 +979,14 @@ export function CandidatureFormDialog({
               onClick={() => onOpenChange(false)}
               disabled={occupe}
             >
-              Annuler
+              {t("Annuler")}
             </Button>
             <Button type="submit" disabled={occupe}>
               {enregistrementEnCours
-                ? "Enregistrement…"
+                ? t("Enregistrement…")
                 : modeModification
-                  ? "Enregistrer"
-                  : "Ajouter"}
+                  ? t("Enregistrer")
+                  : t("Ajouter")}
             </Button>
           </DialogFooter>
         </form>

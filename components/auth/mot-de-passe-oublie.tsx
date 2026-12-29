@@ -21,8 +21,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { traduireErreur } from "@/lib/auth/erreurs";
 import { creerClientNavigateur } from "@/lib/supabase/client";
+import { useT } from "@/lib/i18n/contexte";
 
 export function MotDePasseOublie() {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export function MotDePasseOublie() {
       { redirectTo: `${window.location.origin}/nouveau-mot-de-passe` },
     );
     setEnCours(false);
-    if (error) setErreur(traduireErreur(error.message));
+    if (error) setErreur(t(traduireErreur(error.message)));
     else setEnvoye(true);
   }
 
@@ -45,12 +47,11 @@ export function MotDePasseOublie() {
     <Card>
       <CardHeader>
         <CardTitle className="font-heading text-xl">
-          Mot de passe oublié
+          {t("Mot de passe oublié")}
         </CardTitle>
         {!envoye && (
           <CardDescription>
-            Indiquez l&apos;email de votre compte : vous recevrez un lien pour
-            choisir un nouveau mot de passe.
+            {t("Indiquez l'email de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.")}
           </CardDescription>
         )}
       </CardHeader>
@@ -58,16 +59,14 @@ export function MotDePasseOublie() {
         {envoye ? (
           <div role="status" className="flex flex-col gap-3 text-sm">
             <p>
-              Si un compte existe avec l&apos;adresse{" "}
+              {t("Si un compte existe avec l'adresse")}{" "}
               <strong className="font-medium wrap-anywhere">
                 {email.trim()}
               </strong>
-              , un email vient de lui être envoyé. Ouvrez le lien qu&apos;il
-              contient.
+              {t(", un email vient de lui être envoyé. Ouvrez le lien qu'il contient.")}
             </p>
             <p className="text-muted-foreground">
-              Rien reçu après quelques minutes ? Regardez dans les courriers
-              indésirables et vérifiez l&apos;adresse.
+              {t("Rien reçu après quelques minutes ? Regardez dans les courriers indésirables et vérifiez l'adresse.")}
             </p>
             <Button
               type="button"
@@ -75,13 +74,13 @@ export function MotDePasseOublie() {
               className="mt-1"
               onClick={() => setEnvoye(false)}
             >
-              Essayer une autre adresse
+              {t("Essayer une autre adresse")}
             </Button>
           </div>
         ) : (
           <form onSubmit={demander} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("Email")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -89,7 +88,7 @@ export function MotDePasseOublie() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="vous@exemple.com"
+                placeholder={t("vous@exemple.com")}
               />
             </div>
             {erreur && (
@@ -98,7 +97,7 @@ export function MotDePasseOublie() {
               </p>
             )}
             <Button type="submit" disabled={enCours} className="mt-1">
-              {enCours ? "Veuillez patienter…" : "Recevoir le lien"}
+              {enCours ? t("Veuillez patienter…") : t("Recevoir le lien")}
             </Button>
           </form>
         )}
@@ -107,7 +106,7 @@ export function MotDePasseOublie() {
             href="/login"
             className="font-medium text-primary hover:underline"
           >
-            Retour à la connexion
+            {t("Retour à la connexion")}
           </Link>
         </p>
       </CardContent>

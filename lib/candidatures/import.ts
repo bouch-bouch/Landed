@@ -23,6 +23,12 @@ import {
   type TypeContrat,
 } from "./types";
 
+import type { Langue } from "@/lib/i18n/langues";
+import { aTraduire, traducteur } from "@/lib/i18n/traduire";
+
+// Un fichier exporté en anglais se relit aussi, quelle que soit la langue affichée.
+const enAnglais = traducteur("en");
+
 export const NB_LIGNES_IMPORT_MAX = 1000;
 
 // Champs que l'on peut remplir, avec leur nom à l'écran (et en tête des colonnes de
@@ -62,21 +68,21 @@ const simplifier = (texte: string) =>
 // Titres habituels, du plus au moins probable. Essayés d'abord à l'identique, puis
 // comme mots contenus dans le titre.
 const TITRES: Record<ChampImport, string[]> = {
-  entreprise: ["entreprise", "societe", "company", "employeur", "boite", "firme", "fonds", "banque", "organisation", "structure"],
-  poste: ["poste", "intitule du poste", "intitule", "position", "job title", "role", "job", "titre", "offre", "mission"],
+  entreprise: ["entreprise", "societe", "company", "employeur", "boite", "firme", "fonds", "banque", "organisation", "structure", "employer", "organization"],
+  poste: ["poste", "intitule du poste", "intitule", "position", "job title", "role", "title", "job", "titre", "offre", "mission"],
   statut: ["statut", "status", "etat", "avancement", "etape", "stage status", "resultat", "reponse"],
   dateCandidature: ["date de candidature", "date candidature", "date d envoi", "date envoi", "date de postulation", "postule le", "envoye le", "candidature envoyee le", "application date", "date applied", "applied", "date"],
-  typeContrat: ["type de contrat", "contrat", "contract", "type"],
-  localisation: ["localisation", "lieu", "ville", "location", "city", "pays", "bureau"],
-  source: ["source", "plateforme", "canal", "site", "via", "trouve sur"],
+  typeContrat: ["type de contrat", "contrat", "contract type", "contract", "type"],
+  localisation: ["localisation", "lieu", "ville", "location", "city", "country", "office", "pays", "bureau"],
+  source: ["source", "plateforme", "canal", "platform", "site", "via", "trouve sur"],
   prochaineAction: ["prochaine action", "prochaine etape", "next step", "next action", "action", "a faire"],
-  dateProchaineAction: ["date de la prochaine action", "date prochaine action", "date de relance", "date relance", "relance le", "relance", "a relancer le", "follow up date", "follow up", "deadline", "echeance"],
-  niveauInteret: ["niveau d interet", "interet", "priorite", "priority", "motivation"],
-  remuneration: ["remuneration", "salaire", "gratification", "salary", "pay"],
-  lienOffre: ["lien vers l offre", "lien de l offre", "lien offre", "lien", "url", "link", "annonce"],
-  contactNom: ["contact nom", "nom du contact", "contact", "recruteur", "interlocuteur", "contact name", "rh"],
+  dateProchaineAction: ["date de la prochaine action", "date prochaine action", "date de relance", "date relance", "relance le", "relance", "a relancer le", "next action date", "follow up date", "follow up", "deadline", "echeance"],
+  niveauInteret: ["niveau d interet", "interet", "interest level", "interest", "priorite", "priority", "motivation"],
+  remuneration: ["remuneration", "salaire", "gratification", "salary", "pay", "compensation"],
+  lienOffre: ["lien vers l offre", "lien de l offre", "lien offre", "lien", "job link", "url", "link", "annonce"],
+  contactNom: ["contact nom", "nom du contact", "contact", "recruteur", "recruiter", "interlocuteur", "contact name", "rh"],
   contactEmail: ["contact email", "email du contact", "email contact", "mail contact", "adresse mail", "email", "e mail", "mail", "courriel"],
-  dossier: ["dossier"],
+  dossier: ["dossier", "folder"],
   notes: ["notes", "note", "commentaires", "commentaire", "comments", "comment", "remarques", "remarque", "observations", "infos"],
 };
 
@@ -118,7 +124,10 @@ export function devinerCorrespondance(titres: string[]): Correspondance {
 // remplies, celle qui en contient le plus.
 export type TableauLu = { titres: string[]; lignes: Tableau };
 
-export function preparerTableau(brut: Tableau): TableauLu | null {
+export function preparerTableau(
+  brut: Tableau,
+  langue: Langue = "fr",
+): TableauLu | null {
   const remplies = brut
     .map((ligne) => Array.from(ligne, (c) => retirerApostrophe((c ?? "").trim())))
     .filter((ligne) => ligne.some(Boolean));
@@ -136,7 +145,7 @@ export function preparerTableau(brut: Tableau): TableauLu | null {
   const largeur = Math.max(...remplies.map((l) => l.length));
   const titres = Array.from(
     { length: largeur },
-    (_, i) => remplies[meilleure][i] || `Colonne ${i + 1}`,
+    (_, i) => remplies[meilleure][i] || traducteur(langue)("Colonne {n}", { n: i + 1 }),
   );
   return { titres, lignes };
 }
@@ -162,7 +171,9 @@ export function devinerStatut(valeur: string): Statut | null {
   const texte = simplifier(valeur);
   if (!texte) return null;
   return (
-    STATUTS.find((s) => simplifier(s) === texte) ??
+    STATUTS.find(
+      (s) => simplifier(s) === texte || simplifier(enAnglais(s)) === texte,
+    ) ??
     REGLES_STATUT.find(([regle]) => regle.test(texte))?.[1] ??
     null
   );
@@ -182,15 +193,17 @@ function devinerContrat(valeur: string): TypeContrat | null {
   if (/\bstage|\bintern|off cycle|summer|cesure/.test(texte)) return "Stage";
   if (/alternan|apprenti|contrat pro/.test(texte)) return "Alternance";
   if (/\bcdi\b|permanent|full time/.test(texte)) return "CDI";
-  if (/\bcdd\b/.test(texte)) return "CDD";
-  return texte === "autre" ? "Autre" : null;
+  if (/\bcdd\b|fixed term|temporary/.test(texte)) return "CDD";
+  return texte === "autre" || texte === "other" ? "Autre" : null;
 }
 
 function devinerSource(valeur: string): Source {
   const texte = simplifier(valeur);
   if (texte === "wttj") return "Welcome to the Jungle";
   // La base accepte un texte libre, et le formulaire l'affiche tel quel.
-  return (SOURCES.find((s) => simplifier(s) === texte) ?? valeur) as Source;
+  return (SOURCES.find(
+    (s) => simplifier(s) === texte || simplifier(enAnglais(s)) === texte,
+  ) ?? valeur) as Source;
 }
 
 function devinerInteret(valeur: string): NiveauInteret | null {
@@ -271,7 +284,7 @@ export type ResultatImport = {
   misesEnNotes: number; // Candidatures dont une valeur a été recopiée en notes
 };
 
-export const POSTE_INCONNU = "Poste à préciser";
+export const POSTE_INCONNU = aTraduire("Poste à préciser");
 
 const cle = (c: Pick<Candidature, "entreprise" | "poste">) =>
   `${simplifier(c.entreprise)}|${simplifier(c.poste)}`;
@@ -284,12 +297,17 @@ export function convertir(
     ids,
     existantes,
     autresColonnesEnNotes,
+    langue = "fr",
   }: {
     ids: string[]; // Un identifiant par ligne, le même à chaque essai
     existantes: Candidature[];
     autresColonnesEnNotes: boolean;
+    langue?: Langue; // Des textes ajoutés par Landed dans les candidatures
   },
 ): ResultatImport {
+  const t = traducteur(langue);
+  const note = (titre: string, valeur: string) =>
+    `${titre}${langue === "en" ? ":" : " :"} ${valeur}`;
   // Après un essai dont la réponse s'est perdue, des lignes de CE fichier peuvent
   // déjà être en base : elles ne comptent pas comme « déjà présentes ».
   const deCeFichier = new Set(ids);
@@ -330,7 +348,7 @@ export function convertir(
     const ouNotes = <T>(champ: ChampImport, valeur: T | null, defaut: T): T => {
       if (valeur !== null) return valeur;
       if (lire(champ))
-        nonRangees.push(`${LIBELLES_CHAMPS[champ]} : ${lire(champ)}`);
+        nonRangees.push(note(t(LIBELLES_CHAMPS[champ]), lire(champ)));
       return defaut;
     };
     const date = (champ: "dateCandidature" | "dateProchaineAction") =>
@@ -344,7 +362,7 @@ export function convertir(
     const statutLu = lire("statut");
     const candidature = {
       entreprise,
-      poste: lire("poste").replace(/\s+/g, " ") || POSTE_INCONNU,
+      poste: lire("poste").replace(/\s+/g, " ") || t(POSTE_INCONNU),
       typeContrat: ouNotes("typeContrat", devinerContrat(lire("typeContrat")), lire("typeContrat") ? "Autre" : "Stage"),
       localisation: lire("localisation"),
       statut:
@@ -367,7 +385,7 @@ export function convertir(
     const complements = autresColonnesEnNotes
       ? autres.flatMap(({ titre, i }) => {
           const valeur = (ligne[i] ?? "").trim();
-          return valeur ? [`${titre} : ${valeur}`] : [];
+          return valeur ? [note(titre, valeur)] : [];
         })
       : [];
     resultat.candidatures.push({

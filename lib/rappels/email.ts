@@ -8,6 +8,9 @@
 
 import { villeFuseau } from "@/lib/entretiens/dates";
 import { lienPourRejoindre, type Entretien } from "@/lib/entretiens/types";
+import { dateComplete } from "@/lib/i18n/dates";
+import type { Langue } from "@/lib/i18n/langues";
+import { traducteur, type Traduire } from "@/lib/i18n/traduire";
 
 export type Relance = {
   entreprise: string;
@@ -33,29 +36,24 @@ function echapperHtml(texte: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// Affiche une date "AAAA-MM-JJ" au format français "JJ/MM/AAAA".
-function formaterDateFr(iso: string): string {
-  const [annee, mois, jour] = iso.split("-");
-  if (!annee || !mois || !jour) return iso;
-  return `${jour}/${mois}/${annee}`;
-}
+
 
 // « Et 3 de plus dans Landed. », ou rien.
-const suite = (reste: number) =>
+const suite = (reste: number, t: Traduire) =>
   reste > 0
-    ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">Et ${reste} de plus dans Landed.</p>`
+    ? `<p style="font-size:14px;color:#444;margin:16px 0 0;">${t("Et {n} de plus dans Landed.", { n: reste })}</p>`
     : "";
 
 const TITRE = `font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:600;margin:28px 0 12px;`;
 
-function blocEntretien(e: EntretienRappel): string {
+function blocEntretien(e: EntretienRappel, t: Traduire): string {
   const lien = lienPourRejoindre(e);
   const details = [
-    `${echapperHtml(e.poste || "—")} · ${echapperHtml(e.format)} · ${e.dureeMinutes} min`,
-    e.interlocuteurs && `Avec ${echapperHtml(e.interlocuteurs)}`,
+    `${echapperHtml(e.poste || "—")} · ${echapperHtml(t(e.format))} · ${e.dureeMinutes} min`,
+    e.interlocuteurs && t("Avec {noms}", { noms: echapperHtml(e.interlocuteurs) }),
     e.lieu &&
       (lien
-        ? `<a href="${echapperHtml(lien)}" style="color:#B45309;font-weight:600;word-break:break-all;">${echapperHtml(lien.startsWith("tel:") ? e.lieu : "Rejoindre la visio")}</a>`
+        ? `<a href="${echapperHtml(lien)}" style="color:#B45309;font-weight:600;word-break:break-all;">${echapperHtml(lien.startsWith("tel:") ? e.lieu : t("Rejoindre la visio"))}</a>`
         : echapperHtml(e.lieu)),
   ].filter(Boolean);
   const notes = e.notes
@@ -64,20 +62,24 @@ function blocEntretien(e: EntretienRappel): string {
   return `
         <div style="background:#FFFFFF;border:1px solid #EFEDE6;border-left:3px solid #D97706;border-radius:8px;padding:16px;margin:0 0 12px;font-size:14px;line-height:1.6;">
           <div style="font-size:16px;font-weight:600;">${echapperHtml(e.entreprise)}</div>
-          <div style="font-weight:600;color:#B45309;">${e.quand === "demain" ? "Demain" : "Aujourd'hui"} à ${e.heure} (heure de ${echapperHtml(villeFuseau(e.fuseau))})</div>
+          <div style="font-weight:600;color:#B45309;">${t("{jour} à {heure} (heure de {ville})", { jour: t(e.quand === "demain" ? "Demain" : "Aujourd'hui"), heure: e.heure, ville: echapperHtml(villeFuseau(e.fuseau)) })}</div>
           <div style="color:#444;">${details.join("<br />")}</div>
           ${notes}
         </div>`;
 }
 
-function tableauRelances(relances: Relance[], compte: number): string {
+function tableauRelances(
+  relances: Relance[],
+  compte: number,
+  t: Traduire,
+): string {
   // Une ligne de tableau par relance : Entreprise — Poste — Date — Action.
   const lignes = relances
     .map((r) => {
       const entreprise = echapperHtml(r.entreprise || "—");
       const poste = echapperHtml(r.poste || "—");
       const date = r.date_prochaine_action
-        ? formaterDateFr(r.date_prochaine_action)
+        ? dateComplete(r.date_prochaine_action, t.langue)
         : "—";
       const action = r.prochaine_action
         ? echapperHtml(r.prochaine_action)
@@ -91,7 +93,7 @@ function tableauRelances(relances: Relance[], compte: number): string {
         </tr>`;
     })
     .join("");
-  const entete = ["Entreprise", "Poste", "Relance", "Action"]
+  const entete = [t("Entreprise"), t("Poste"), t("Relance"), t("Action")]
     .map(
       (titre) =>
         `<th style="padding:12px 16px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#777;">${titre}</th>`,
@@ -102,19 +104,29 @@ function tableauRelances(relances: Relance[], compte: number): string {
           <thead><tr style="background:#F4F2EC;text-align:left;">${entete}</tr></thead>
           <tbody>${lignes}</tbody>
         </table>
-        ${suite(compte - relances.length)}`;
+        ${suite(compte - relances.length, t)}`;
 }
 
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
 
 // Objet du message. L'entretien passe avant les relances.
-export function objetEmail(entretiens: EntretienRappel[]): string {
-  if (entretiens.length === 0) return "Tes relances à faire aujourd'hui — Landed";
+export function objetEmail(
+  entretiens: EntretienRappel[],
+  langue: Langue,
+): string {
+  const t = traducteur(langue);
+  if (entretiens.length === 0)
+    return t("Tes relances à faire aujourd'hui — Landed");
   const [premier] = entretiens;
   const autres = entretiens.length - 1;
   // Pas de retour à la ligne dans un objet d'email.
   const entreprise = premier.entreprise.replace(/\s+/g, " ").slice(0, 80);
-  return `Entretien ${premier.quand} à ${premier.heure} : ${entreprise}${autres > 0 ? ` (+ ${autres})` : ""} — Landed`;
+  const objet = t("Entretien {quand} à {heure} : {entreprise}", {
+    quand: t(premier.quand),
+    heure: premier.heure,
+    entreprise,
+  });
+  return `${objet}${autres > 0 ? ` (+ ${autres})` : ""} — Landed`;
 }
 
 export function construireEmail({
@@ -123,42 +135,45 @@ export function construireEmail({
   relances,
   nbRelances,
   origine,
+  langue,
 }: {
   entretiens: EntretienRappel[];
   nbEntretiens: number; // Total, y compris les entretiens non listés
   relances: Relance[];
   nbRelances: number; // Total, y compris les relances non listées
   origine: string; // Adresse du site
+  langue: Langue; // Celle de l'utilisateur
 }): string {
+  const t = traducteur(langue);
   const contenu = [
-    entretiens.length > 0 && pluriel(nbEntretiens, "entretien"),
-    nbRelances > 0 && pluriel(nbRelances, "relance") + " à faire",
+    entretiens.length > 0 && t.nombre(nbEntretiens, "{n} entretien", "{n} entretiens"),
+    nbRelances > 0 && t.nombre(nbRelances, "{n} relance à faire", "{n} relances à faire"),
   ]
     .filter(Boolean)
-    .join(" et ");
+    .join(t(" et "));
   const lien = `${origine}${entretiens.length > 0 ? "/agenda" : "/candidatures"}`;
 
   return `
   <!DOCTYPE html>
-  <html lang="fr">
+  <html lang="${langue}">
     <body style="margin:0;padding:0;background:#FAF9F5;">
       <div style="max-width:600px;margin:0 auto;padding:32px 20px;font-family:'Inter',Helvetica,Arial,sans-serif;color:#1A1A1A;">
         <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;margin:0 0 8px;">Landed</h1>
         <p style="font-size:15px;line-height:1.6;color:#444;margin:0;">
-          Bonjour 👋<br />
-          Tu as <strong>${contenu}</strong>. Voici le récapitulatif :
+          ${t("Bonjour")} 👋<br />
+          ${t("Tu as {contenu}. Voici le récapitulatif :", { contenu: `<strong>${contenu}</strong>` })}
         </p>
-        ${entretiens.length > 0 ? `<h2 style="${TITRE}">Entretiens</h2>${entretiens.map(blocEntretien).join("")}${suite(nbEntretiens - entretiens.length)}` : ""}
-        ${nbRelances > 0 ? `<h2 style="${TITRE}">Relances</h2>${tableauRelances(relances, nbRelances)}` : ""}
+        ${entretiens.length > 0 ? `<h2 style="${TITRE}">${t("Entretiens")}</h2>${entretiens.map((e) => blocEntretien(e, t)).join("")}${suite(nbEntretiens - entretiens.length, t)}` : ""}
+        ${nbRelances > 0 ? `<h2 style="${TITRE}">${t("Relances")}</h2>${tableauRelances(relances, nbRelances, t)}` : ""}
 
         <div style="margin:28px 0 8px;">
           <a href="${lien}" style="display:inline-block;background:#D97706;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:8px;">
-            Ouvrir Landed
+            ${t("Ouvrir Landed")}
           </a>
         </div>
 
         <p style="font-size:12px;color:#999;margin:24px 0 0;line-height:1.5;">
-          Tu reçois cet email car tu as des entretiens proches ou des relances en attente dans Landed.
+          ${t("Tu reçois cet email car tu as des entretiens proches ou des relances en attente dans Landed.")}
         </p>
       </div>
     </body>

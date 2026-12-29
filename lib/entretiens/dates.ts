@@ -6,6 +6,9 @@
 // au navigateur ET au serveur (qui, lui, est à l'heure UTC).
 // =========================================================================
 
+import { ecrireDate } from "@/lib/i18n/dates";
+import type { Langue } from "@/lib/i18n/langues";
+
 // Fuseau de l'appareil (ex. « Europe/Paris »).
 export function fuseauLocal(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
@@ -76,15 +79,17 @@ export function ajouterJours(date: string, jours: number): string {
 }
 
 // « jeudi 7 janvier » (avec l'année si ce n'est pas la même qu'aujourd'hui).
-export function jourLisible(date: string, aujourdhui: string): string {
-  const lisible = new Date(`${date}T12:00:00Z`).toLocaleDateString("fr-FR", {
-    timeZone: "UTC",
+export function jourLisible(
+  date: string,
+  aujourdhui: string,
+  langue: Langue,
+): string {
+  return ecrireDate(date, langue, {
     weekday: "long",
     day: "numeric",
     month: "long",
     ...(date.slice(0, 4) !== aujourdhui.slice(0, 4) && { year: "numeric" }),
   });
-  return lisible.replace(/ 1 /, " 1er ");
 }
 
 // « Buenos Aires » pour « America/Argentina/Buenos_Aires ».

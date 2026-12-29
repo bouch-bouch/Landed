@@ -11,6 +11,8 @@
 
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
+import { LangueProvider } from "@/lib/i18n/contexte";
+import { lireLangue, lireT } from "@/lib/i18n/serveur";
 import "./globals.css";
 
 // Police serif pour les titres — rendu éditorial et sobre.
@@ -28,24 +30,31 @@ const inter = Inter({
 });
 
 // Informations affichées dans l'onglet du navigateur.
-export const metadata: Metadata = {
-  title: "Landed — Suivi de candidatures",
-  description:
-    "Application personnelle de suivi de candidatures (stages, alternances, CDI).",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await lireT();
+  return {
+    title: t("Landed — Suivi de candidatures"),
+    description: t(
+      "Application personnelle de suivi de candidatures (stages, alternances, CDI).",
+    ),
+  };
+}
 
 // Téléphone : quand le clavier s'ouvre, la page se réduit au lieu d'être
 // recouverte (pris en compte par Chrome et Firefox sur Android).
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const langue = await lireLangue();
   return (
-    <html lang="fr" className={`${fraunces.variable} ${inter.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang={langue} className={`${fraunces.variable} ${inter.variable}`}>
+      <body className="min-h-screen antialiased">
+        <LangueProvider initiale={langue}>{children}</LangueProvider>
+      </body>
     </html>
   );
 }

@@ -16,18 +16,10 @@ import type { Candidature } from "@/lib/candidatures/types";
 import { ajouterJours } from "@/lib/entretiens/dates";
 import { useEntretiens } from "@/lib/entretiens/store";
 import { cn } from "@/lib/utils";
+import { ecrireDate } from "@/lib/i18n/dates";
+import { useT } from "@/lib/i18n/contexte";
 
 const NB_LIGNES = 5;
-
-// « 28 déc. »
-const jourCourt = (date: string) =>
-  new Date(`${date}T12:00:00Z`)
-    .toLocaleDateString("fr-FR", {
-      timeZone: "UTC",
-      day: "numeric",
-      month: "short",
-    })
-    .replace(/^1 /, "1er ");
 
 export function BilanSemaine({
   candidatures,
@@ -38,6 +30,7 @@ export function BilanSemaine({
   aujourdhui: string;
   onOuvrir: (candidature: Candidature) => void;
 }) {
+  const t = useT();
   const { entretiens, maintenant, chargementEchoue } = useEntretiens();
   const bilan = useMemo(
     () => calculerBilan(candidatures, entretiens, aujourdhui, maintenant),
@@ -45,48 +38,59 @@ export function BilanSemaine({
   );
   const { cetteSemaine, semaineDerniere, aFaire, endormies } = bilan;
 
+  // « 28 déc. »
+  const jourCourt = (date: string) =>
+    ecrireDate(date, t.langue, { day: "numeric", month: "short" });
+
   function quand(date: string): string {
-    if (date === aujourdhui) return "Aujourd'hui";
-    if (date === ajouterJours(aujourdhui, 1)) return "Demain";
+    if (date === aujourdhui) return t("Aujourd'hui");
+    if (date === ajouterJours(aujourdhui, 1)) return t("Demain");
     return jourCourt(date);
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Bilan de la semaine</CardTitle>
+        <CardTitle>{t("Bilan de la semaine")}</CardTitle>
         <p className="text-xs text-muted-foreground">
-          Du {jourCourt(bilan.lundi)} au {jourCourt(bilan.dimanche)}
+          {t("Du {debut} au {fin}", {
+            debut: jourCourt(bilan.lundi),
+            fin: jourCourt(bilan.dimanche),
+          })}
         </p>
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,3fr)]">
         <section>
-          <h3 className="mb-2 font-sans text-sm font-medium">Ce qui avance</h3>
+          <h3 className="mb-2 font-sans text-sm font-medium">{t("Ce qui avance")}</h3>
           <dl className="flex flex-col gap-3">
             <Chiffre
               valeur={cetteSemaine.envoyees}
               avant={semaineDerniere.envoyees}
               libelle={
-                cetteSemaine.envoyees > 1
-                  ? "candidatures envoyées"
-                  : "candidature envoyée"
+                t.nombre(
+                cetteSemaine.envoyees,
+                "candidature envoyée",
+                "candidatures envoyées",
+              )
               }
             />
             <Chiffre
               valeur={chargementEchoue ? null : cetteSemaine.entretiens}
               avant={chargementEchoue ? null : semaineDerniere.entretiens}
               libelle={
-                cetteSemaine.entretiens > 1
-                  ? "entretiens passés"
-                  : "entretien passé"
+                t.nombre(
+                cetteSemaine.entretiens,
+                "entretien passé",
+                "entretiens passés",
+              )
               }
             />
           </dl>
         </section>
 
         <Liste
-          titre="À faire dans les 7 jours"
-          vide="Rien de prévu. Notez une prochaine action sur vos candidatures en cours pour ne rien oublier."
+          titre={t("À faire dans les 7 jours")}
+          vide={t("Rien de prévu. Notez une prochaine action sur vos candidatures en cours pour ne rien oublier.")}
           reste={aFaire.length - NB_LIGNES}
         >
           {aFaire.slice(0, NB_LIGNES).map((a) => (
@@ -107,16 +111,16 @@ export function BilanSemaine({
               titre={a.candidature.entreprise}
               detail={
                 a.entretien ? (
-                  <>
-                    Entretien à <HeureEntretien entretien={a.entretien} />
-                  </>
+                  t.riche("Entretien à {heure}", {
+                    heure: <HeureEntretien entretien={a.entretien} />,
+                  })
                 ) : (
-                  a.candidature.prochaineAction || "Relance"
+                  a.candidature.prochaineAction || t("Relance")
                 )
               }
               droite={
                 <span className={cn(a.enRetard && "font-medium text-danger")}>
-                  {a.enRetard ? `Prévu le ${jourCourt(a.date)}` : quand(a.date)}
+                  {a.enRetard ? t("Prévu le {date}", { date: jourCourt(a.date) }) : quand(a.date)}
                 </span>
               }
               onClick={() => onOuvrir(a.candidature)}
@@ -125,8 +129,8 @@ export function BilanSemaine({
         </Liste>
 
         <Liste
-          titre="Ce qui dort"
-          vide={`Aucune candidature en cours n'est restée ${JOURS_SOMMEIL} jours sans suite prévue.`}
+          titre={t("Ce qui dort")}
+          vide={t("Aucune candidature en cours n'est restée {n} jours sans suite prévue.", { n: JOURS_SOMMEIL })}
           reste={endormies.length - NB_LIGNES}
         >
           {endormies.slice(0, NB_LIGNES).map(({ candidature, jours }) => (
@@ -134,8 +138,8 @@ export function BilanSemaine({
               key={candidature.id}
               icone={<Moon className="size-4 text-muted-foreground" />}
               titre={candidature.entreprise}
-              detail={`${candidature.statut} · ${candidature.poste}`}
-              droite={`${jours} jours`}
+              detail={`${t(candidature.statut)} · ${candidature.poste}`}
+              droite={t("{n} jours", { n: jours })}
               onClick={() => onOuvrir(candidature)}
             />
           ))}
@@ -154,13 +158,14 @@ function Chiffre({
   avant: number | null;
   libelle: string;
 }) {
+  const t = useT();
   return (
     <div>
       <dd className="text-2xl font-semibold tabular-nums">{valeur ?? "—"}</dd>
       <dt className="text-foreground/80">{libelle}</dt>
       {avant !== null && (
         <dd className="text-xs text-muted-foreground">
-          {avant} la semaine dernière
+          {t("{n} la semaine dernière", { n: avant })}
         </dd>
       )}
     </div>
@@ -178,6 +183,7 @@ function Liste({
   reste: number;
   children: React.ReactNode[];
 }) {
+  const t = useT();
   return (
     <section className="min-w-0">
       <h3 className="mb-1 font-sans text-sm font-medium">{titre}</h3>
@@ -187,7 +193,7 @@ function Liste({
         <ul className="-mx-2">{children}</ul>
       )}
       {reste > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">et {reste} de plus</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("et {n} de plus", { n: reste })}</p>
       )}
     </section>
   );

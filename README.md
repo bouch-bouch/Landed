@@ -36,7 +36,10 @@ Supabase. The interface and documentation are in French.*
 - **Vos données** : chaque utilisateur n'accède qu'aux siennes et peut supprimer son
   compte avec tout son contenu.
 
-L'application s'utilise sur ordinateur comme sur téléphone, dans le navigateur.
+L'application s'utilise sur ordinateur comme sur téléphone, dans le navigateur, en français
+ou en anglais (bouton à drapeaux en haut de page).
+
+*Landed is a job application tracker for students, available in French and English.*
 
 ## Installer sa propre version
 
@@ -164,14 +167,15 @@ Les consignes envoyées à l'IA sont dans [`lib/ia/consignes.ts`](lib/ia/consign
 
 ## Comprendre le code
 
-Le code est commenté en français.
+Le code est commenté en français. Les textes de l'interface y sont écrits en français ; leur
+traduction anglaise se trouve dans `lib/i18n/en.ts`.
 
 ```
 app/            Pages et routes serveur (Next.js, App Router)
 components/     Composants d'interface
 lib/            Accès aux données, calculs, Gmail
 supabase/       Structure de la base de données
-tests/          Tests automatiques des calculs (import, bilan, messages)
+tests/          Tests automatiques des calculs et de la traduction
 ```
 
 Technologies : [Next.js](https://nextjs.org/), TypeScript,

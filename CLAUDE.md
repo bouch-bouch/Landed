@@ -742,6 +742,25 @@ formulaire, à enregistrer par l'utilisateur. Nom de signature : navigateur seul
    où la demande a été faite.
 5. Messages d'erreur en français → `lib/auth/erreurs.ts`.
 
+**Français et anglais.** Aucun SQL. Bouton à deux drapeaux en haut à droite. Réalisé :
+
+1. **Écrire un texte** → toujours `t("Texte français")` : `useT()` dans un composant,
+   `lireT()` côté serveur, `aTraduire("…")` pour un texte gardé hors d'un composant. Le
+   français reste dans le code ; l'anglais va dans `lib/i18n/en.ts`. Nombres : `t.nombre`.
+   Dates : `lib/i18n/dates.ts`. Un oubli fait échouer `tests/traductions.test.ts`.
+2. **Règle : en base, les valeurs restent en français** (statuts, sources, contrats…). On
+   traduit seulement à l'affichage. Ne jamais mettre `t(…)` autour d'une valeur enregistrée
+   ou comparée.
+3. **Langue choisie** → cookie `landed-langue`. Sans choix : celle du compte, sinon celle du
+   navigateur (français s'il fait partie de ses langues, anglais dans les autres cas).
+4. **Compte** : la langue est aussi notée dans les informations du compte Supabase
+   (`user_metadata.langue`, `synchro-langue.tsx`) pour les rappels par email et le lien
+   d'agenda, qui partent sans navigateur. Rien d'autre n'est touché dans l'authentification.
+5. **Import et export** : titres et valeurs reconnus dans les deux langues.
+6. **Messages** : leur langue se choisit à part, dans la fenêtre d'écriture.
+7. **Confidentialité** : deux textes à garder identiques
+   (`components/confidentialite/francais.tsx` et `anglais.tsx`).
+
 **Tests automatiques** : `npm test` (dossier `tests/`, sans base ni connexion), à lancer avec
 `npm run lint` et `npm run build` avant toute mise en ligne.
 

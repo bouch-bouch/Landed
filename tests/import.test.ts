@@ -11,7 +11,7 @@ import {
   preparerTableau,
   type TableauLu,
 } from "@/lib/candidatures/import";
-import type { Candidature } from "@/lib/candidatures/types";
+import { NIVEAUX_INTERET, SOURCES, STATUTS, TYPES_CONTRAT, type Candidature } from "@/lib/candidatures/types";
 import { decoderTexte, ecrireCsv, lireCsv } from "@/lib/tableur/csv";
 import { lireXlsx } from "@/lib/tableur/xlsx";
 
@@ -114,7 +114,7 @@ describe("classeur Excel", () => {
   });
 });
 
-it("un export se réimporte à l'identique", () => {
+it.each(["fr", "en"] as const)("un export se réimporte à l'identique (%s)", (langue) => {
   const origine: Candidature = {
     id: "x", entreprise: "+Exemple; & Cie", poste: 'Stage "TS"', typeContrat: "Alternance", localisation: "Lyon",
     statut: "Offre reçue", dateCandidature: "2027-01-07", source: "Salon / forum", prochaineAction: "Répondre",
@@ -122,8 +122,21 @@ it("un export se réimporte à l'identique", () => {
     contactNom: "Camille Martin", contactEmail: "c@a.fr", autresContacts: [], notes: "ligne 1\nligne 2",
     dossierId: "d1", cvId: null,
   };
-  const csv = candidaturesVersCsv([origine], new Map([["d1", "PE"]]));
+  const csv = candidaturesVersCsv([origine], new Map([["d1", "PE"]]), langue);
   const tableau = preparerTableau(lireCsv(decoderTexte(new TextEncoder().encode(csv))))!;
   const [relue] = importer(tableau).candidatures;
   expect(relue).toEqual({ ...origine, id: "id-0", dossierId: null, nomDossier: "PE", dejaPresente: false });
+});
+
+it.each(["fr", "en"] as const)("un export garde chaque statut, contrat, source et intérêt (%s)", (langue) => {
+  const nombre = Math.max(STATUTS.length, SOURCES.length);
+  const lignes = Array.from({ length: nombre }, (_, i): Candidature => ({
+    id: `${i}`, entreprise: `Exemple ${i}`, poste: "Analyste", typeContrat: TYPES_CONTRAT[i % TYPES_CONTRAT.length], localisation: "",
+    statut: STATUTS[i % STATUTS.length], dateCandidature: "", source: SOURCES[i % SOURCES.length], prochaineAction: "",
+    dateProchaineAction: "", niveauInteret: NIVEAUX_INTERET[i % NIVEAUX_INTERET.length], remuneration: "", lienOffre: "",
+    contactNom: "", contactEmail: "", autresContacts: [], notes: "", dossierId: null, cvId: null,
+  }));
+  const relues = importer(preparerTableau(lireCsv(candidaturesVersCsv(lignes, new Map(), langue)))!).candidatures;
+  const choix = (c: Candidature) => [c.statut, c.typeContrat, c.source, c.niveauInteret, c.notes];
+  expect(relues.map(choix)).toEqual(lignes.map(choix));
 });

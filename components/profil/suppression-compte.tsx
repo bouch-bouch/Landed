@@ -25,15 +25,17 @@ import { Label } from "@/components/ui/label";
 import type { ReponseSuppression } from "@/lib/compte/types";
 import { oublierReponses } from "@/lib/gmail/nouvelles-reponses";
 import { oublierSignature } from "@/lib/messages/signature";
+import { useT } from "@/lib/i18n/contexte";
+import { aTraduire } from "@/lib/i18n/traduire";
 
 const MESSAGES = {
-  email_different: "Cet email n'est pas celui de votre compte.",
+  email_different: aTraduire("Cet email n'est pas celui de votre compte."),
   erreur:
-    "La suppression a échoué et rien n'a été effacé. Réessayez dans un instant.",
+    aTraduire("La suppression a échoué et rien n'a été effacé. Réessayez dans un instant."),
   incomplete:
-    "La suppression s'est interrompue : une partie de vos données est peut-être déjà effacée. Réessayez pour la terminer.",
+    aTraduire("La suppression s'est interrompue : une partie de vos données est peut-être déjà effacée. Réessayez pour la terminer."),
   inconnu:
-    "La suppression n'a pas pu être confirmée. Rechargez la page : si votre compte est toujours là, recommencez.",
+    aTraduire("La suppression n'a pas pu être confirmée. Rechargez la page : si votre compte est toujours là, recommencez."),
 };
 
 export function SuppressionCompte({
@@ -43,6 +45,7 @@ export function SuppressionCompte({
   email: string;
   gmail: boolean; // Faux si l'installation ne propose pas Gmail
 }) {
+  const t = useT();
   const [ouvert, setOuvert] = useState(false);
   const [saisie, setSaisie] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -71,7 +74,7 @@ export function SuppressionCompte({
       });
       const resultat: ReponseSuppression = await reponse.json();
       if (resultat.etat !== "ok") {
-        setErreur(MESSAGES[resultat.etat] ?? MESSAGES.inconnu);
+        setErreur(t(MESSAGES[resultat.etat] ?? MESSAGES.inconnu));
         setEnCours(false);
         return;
       }
@@ -84,7 +87,7 @@ export function SuppressionCompte({
           : "/login?compte=supprime",
       );
     } catch {
-      setErreur(MESSAGES.inconnu);
+      setErreur(t(MESSAGES.inconnu));
       setEnCours(false);
     }
   }
@@ -92,10 +95,10 @@ export function SuppressionCompte({
   return (
     <section className="mt-12 border-t border-border pt-8">
       <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
-        Compte
+        {t("Compte")}
       </h2>
       <p className="mt-1 mb-4 text-sm wrap-anywhere text-muted-foreground">
-        Vous êtes connecté avec {email}.
+        {t("Vous êtes connecté avec {email}.", { email })}
       </p>
 
       <AlertDialog open={ouvert} onOpenChange={changerOuverture}>
@@ -105,7 +108,7 @@ export function SuppressionCompte({
             size="sm"
             className="text-danger hover:text-danger"
           >
-            Supprimer mon compte
+            {t("Supprimer mon compte")}
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent
@@ -118,18 +121,17 @@ export function SuppressionCompte({
         >
           <form onSubmit={supprimer} className="grid min-w-0 gap-4">
             <AlertDialogHeader>
-              <AlertDialogTitle>Supprimer votre compte ?</AlertDialogTitle>
+              <AlertDialogTitle>{t("Supprimer votre compte ?")}</AlertDialogTitle>
               <AlertDialogDescription>
-                Tout sera effacé définitivement, sans retour possible :
+                {t("Tout sera effacé définitivement, sans retour possible :")}
               </AlertDialogDescription>
               <ul className="list-disc space-y-1 pl-5 text-left text-sm text-foreground marker:text-primary">
-                <li>vos candidatures, leurs contacts, leurs notes et leurs entretiens ;</li>
-                <li>vos dossiers ;</li>
-                <li>vos fichiers CV{gmail ? " ;" : "."}</li>
+                <li>{t("vos candidatures, leurs contacts, leurs notes et leurs entretiens ;")}</li>
+                <li>{t("vos dossiers ;")}</li>
+                <li>{gmail ? t("vos fichiers CV ;") : t("vos fichiers CV.")}</li>
                 {gmail && (
                   <li>
-                    l&apos;accès à Gmail, s&apos;il est connecté. Vos emails ne
-                    sont pas touchés.
+                    {t("l'accès à Gmail, s'il est connecté. Vos emails ne sont pas touchés.")}
                   </li>
                 )}
               </ul>
@@ -140,7 +142,7 @@ export function SuppressionCompte({
                 htmlFor="confirmation-email"
                 className="block leading-normal font-normal"
               >
-                Pour confirmer, saisissez{" "}
+                {t("Pour confirmer, saisissez")}{" "}
                 <strong className="font-medium wrap-anywhere">{email}</strong>
               </Label>
               <Input
@@ -166,7 +168,7 @@ export function SuppressionCompte({
 
             <AlertDialogFooter>
               <AlertDialogCancel type="button" disabled={enCours}>
-                Annuler
+                {t("Annuler")}
               </AlertDialogCancel>
               <Button
                 type="submit"
@@ -174,7 +176,7 @@ export function SuppressionCompte({
                 className="bg-danger text-white hover:bg-danger/90"
               >
                 {enCours && <Loader2 className="size-4 animate-spin" />}
-                {enCours ? "Suppression…" : "Supprimer définitivement"}
+                {enCours ? t("Suppression…") : t("Supprimer définitivement")}
               </Button>
             </AlertDialogFooter>
           </form>

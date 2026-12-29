@@ -7,6 +7,7 @@
 // =========================================================================
 
 import { TON_PAR_STATUT, type Statut, type TonStatut } from "@/lib/candidatures/types";
+import { useT } from "@/lib/i18n/contexte";
 import { cn } from "@/lib/utils";
 
 // Pour chaque « ton », les classes CSS du fond de l'étiquette et du point.
@@ -20,6 +21,7 @@ const CLASSES_PAR_TON: Record<TonStatut, { fond: string; point: string }> = {
 };
 
 export function StatutBadge({ statut }: { statut: Statut }) {
+  const t = useT();
   const classes = CLASSES_PAR_TON[TON_PAR_STATUT[statut]];
 
   return (
@@ -30,7 +32,7 @@ export function StatutBadge({ statut }: { statut: Statut }) {
       )}
     >
       <span className={cn("size-1.5 rounded-full", classes.point)} />
-      {statut}
+      {t(statut)}
     </span>
   );
 }

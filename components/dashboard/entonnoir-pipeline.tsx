@@ -16,12 +16,14 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { StatsDashboard } from "@/lib/candidatures/stats";
+import type { Statut } from "@/lib/candidatures/types";
+import { useT } from "@/lib/i18n/contexte";
 
 // Une étape de l'entonnoir.
 type Etape = {
   label: string;
   valeur: number;
-  detail: string; // ce que le niveau regroupe (au survol)
+  detail: Statut[]; // ce que le niveau regroupe (au survol)
   couleur: string; // couleur de la barre (charte)
   precedent: number | null; // valeur de l'étape précédente (pour la conversion)
 };
@@ -33,32 +35,33 @@ export function EntonnoirPipeline({
   stats: StatsDashboard;
   pretes: boolean;
 }) {
+  const t = useT();
   const etapes: Etape[] = [
     {
-      label: "Postulé +",
+      label: t("Postulé +"),
       valeur: stats.postulePlus,
-      detail: "Postulé, Relancé, Entretien, Offre reçue, Accepté",
+      detail: ["Postulé", "Relancé", "Entretien", "Offre reçue", "Accepté"],
       couleur: "bg-info",
       precedent: null,
     },
     {
-      label: "Entretien +",
+      label: t("Entretien +"),
       valeur: stats.entretienPlus,
-      detail: "Entretien, Offre reçue, Accepté",
+      detail: ["Entretien", "Offre reçue", "Accepté"],
       couleur: "bg-warning",
       precedent: stats.postulePlus,
     },
     {
-      label: "Offre +",
+      label: t("Offre +"),
       valeur: stats.offrePlus,
-      detail: "Offre reçue, Accepté",
+      detail: ["Offre reçue", "Accepté"],
       couleur: "bg-success",
       precedent: stats.entretienPlus,
     },
     {
-      label: "Accepté",
+      label: t("Accepté"),
       valeur: stats.acceptes,
-      detail: "Accepté",
+      detail: ["Accepté"],
       couleur: "bg-success",
       precedent: stats.offrePlus,
     },
@@ -70,9 +73,9 @@ export function EntonnoirPipeline({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Entonnoir du pipeline</CardTitle>
+        <CardTitle>{t("Entonnoir du pipeline")}</CardTitle>
         {/* Mention honnête : on déduit les étapes du statut actuel. */}
-        <p className="text-xs text-muted-foreground">Basé sur le statut actuel</p>
+        <p className="text-xs text-muted-foreground">{t("Basé sur le statut actuel")}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {etapes.map((etape) => {
@@ -88,7 +91,7 @@ export function EntonnoirPipeline({
               <div className="mb-1 flex items-center justify-between gap-2">
                 <span
                   className="text-sm font-medium text-foreground"
-                  title={`Inclut : ${etape.detail}`}
+                  title={t("Inclut : {detail}", { detail: etape.detail.map((s) => t(s)).join(", ") })}
                 >
                   {etape.label}
                 </span>
@@ -96,7 +99,7 @@ export function EntonnoirPipeline({
                   {conversion !== null && (
                     <span
                       className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
-                      title="Taux de conversion depuis l'étape précédente"
+                      title={t("Taux de conversion depuis l'étape précédente")}
                     >
                       {conversion}%
                     </span>
@@ -119,12 +122,12 @@ export function EntonnoirPipeline({
         {/* Sorties : Refusé et Abandonné, présentés à part. */}
         <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-4">
           <Sortie
-            label="Refusé"
+            label={t("Refusé")}
             valeur={pretes ? stats.refuses : "—"}
             couleurPoint="bg-danger"
           />
           <Sortie
-            label="Abandonné"
+            label={t("Abandonné")}
             valeur={pretes ? stats.abandonnes : "—"}
             couleurPoint="bg-muted-foreground/50"
           />

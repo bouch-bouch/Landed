@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { devinerCorrespondance } from "@/lib/candidatures/import";
 import { CONSIGNES } from "@/lib/ia/consignes";
-import { TEXTE_A_COPIER } from "@/lib/ia/texte-a-copier";
+import { TEXTES_A_COPIER } from "@/lib/ia/texte-a-copier";
 
 describe("textes donnés aux IA", () => {
-  it("demande un tableau dont l'import reconnaît chaque colonne", () => {
-    const titres = TEXTE_A_COPIER.split("\n")
-      .find((ligne) => ligne.startsWith("Entreprise |"))!
+  it.each([
+    ["fr", "Entreprise |"], ["en", "Company |"],
+  ] as const)("demande un tableau dont l'import reconnaît chaque colonne (%s)", (langue, debut) => {
+    const titres = TEXTES_A_COPIER[langue].split("\n")
+      .find((ligne) => ligne.startsWith(debut))!
       .split(" | ");
     const colonnes = Object.values(devinerCorrespondance(titres));
     expect([...colonnes].sort((a, b) => a - b)).toEqual(titres.map((_, i) => i));

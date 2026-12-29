@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Candidature } from "@/lib/candidatures/types";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/contexte";
 
 const CLE = "landed:premiers-pas-masques";
 
@@ -59,6 +60,7 @@ export function PremiersPas({
   onAjouter: () => void;
   onOuvrir: (candidature: Candidature) => void;
 }) {
+  const t = useT();
   // Masqué au premier rendu (serveur), pour ne pas clignoter.
   const masque = useSyncExternalStore(abonner, estMasque, () => true);
   const [importOuvert, setImportOuvert] = useState(false);
@@ -66,29 +68,29 @@ export function PremiersPas({
   const debut = candidatures.length === 0;
   const etapes: Etape[] = [
     {
-      titre: "Ajoutez une candidature",
+      titre: t("Ajoutez une candidature"),
       texte:
-        "L'entreprise et le poste suffisent. Vous avez déjà un tableau de suivi ? Importez-le.",
+        t("L'entreprise et le poste suffisent. Vous avez déjà un tableau de suivi ? Importez-le."),
       faite: !debut,
       actions: (
         <>
           <Button size="sm" onClick={onAjouter}>
-            Ajouter
+            {t("Ajouter")}
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => setImportOuvert(true)}
           >
-            Importer un tableau
+            {t("Importer un tableau")}
           </Button>
         </>
       ),
     },
     {
-      titre: "Prévoyez une relance",
+      titre: t("Prévoyez une relance"),
       texte:
-        "Dans une candidature, notez la prochaine action et sa date. Landed vous la signale le jour venu.",
+        t("Dans une candidature, notez la prochaine action et sa date. Landed vous la signale le jour venu."),
       faite: candidatures.some((c) => c.dateProchaineAction),
       actions: !debut && (
         <Button
@@ -96,17 +98,17 @@ export function PremiersPas({
           variant="outline"
           onClick={() => onOuvrir(candidatures[0])}
         >
-          Ouvrir ma dernière candidature
+          {t("Ouvrir ma dernière candidature")}
         </Button>
       ),
     },
     {
-      titre: "Déposez votre CV",
-      texte: "Vous saurez toujours quelle version vous avez envoyée, et à qui.",
+      titre: t("Déposez votre CV"),
+      texte: t("Vous saurez toujours quelle version vous avez envoyée, et à qui."),
       faite: (nbCvs ?? 0) > 0,
       actions: (
         <Button asChild size="sm" variant="outline">
-          <Link href="/profil">Aller dans Profil</Link>
+          <Link href="/profil">{t("Aller dans Profil")}</Link>
         </Button>
       ),
     },
@@ -125,20 +127,25 @@ export function PremiersPas({
           <CardHeader className="flex items-start justify-between gap-3">
             <div>
               <CardTitle className="text-lg">
-                {debut ? "Bienvenue dans Landed" : "Vos premiers pas"}
+                {debut ? t("Bienvenue dans Landed") : t("Vos premiers pas")}
               </CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
                 {debut
-                  ? "Trois étapes pour ne plus perdre le fil de vos candidatures."
-                  : `${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur ${etapes.length}`}
+                  ? t("Trois étapes pour ne plus perdre le fil de vos candidatures.")
+                  : t.nombre(
+                      nbFaites,
+                      "{n} étape sur {total}",
+                      "{n} étapes sur {total}",
+                      { total: etapes.length },
+                    )}
               </p>
             </div>
             {!debut && (
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Masquer les premiers pas"
-                title="Masquer"
+                aria-label={t("Masquer les premiers pas")}
+                title={t("Masquer")}
                 onClick={masquer}
               >
                 <X className="size-4 text-muted-foreground" />
@@ -160,7 +167,7 @@ export function PremiersPas({
                     )}
                   >
                     {etape.faite ? (
-                      <Check className="size-3.5" aria-label="Fait" />
+                      <Check className="size-3.5" aria-label={t("Fait")} />
                     ) : (
                       i + 1
                     )}

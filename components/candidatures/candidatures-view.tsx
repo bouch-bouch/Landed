@@ -78,11 +78,13 @@ import type {
   Candidature,
   Statut,
 } from "@/lib/candidatures/types";
+import { useT } from "@/lib/i18n/contexte";
 
 // Les deux modes d'affichage possibles pour la page Candidatures.
 type ModeVue = "tableau" | "kanban";
 
 export function CandidaturesView() {
+  const t = useT();
   const {
     candidatures,
     pretes,
@@ -221,18 +223,18 @@ export function CandidaturesView() {
   const { titre, description } = useMemo(() => {
     if (!dossierParam) {
       return {
-        titre: "Candidatures",
-        description: "Toutes vos candidatures, au même endroit.",
+        titre: t("Candidatures"),
+        description: t("Toutes vos candidatures, au même endroit."),
       };
     }
     const nom = nomParDossierId.get(dossierParam);
     return {
-      titre: nom ?? "Dossier",
+      titre: nom ?? t("Dossier"),
       description: nom
-        ? `Candidatures du dossier « ${nom} ».`
-        : "Ce dossier n'existe plus.",
+        ? t("Candidatures du dossier « {nom} ».", { nom })
+        : t("Ce dossier n'existe plus."),
     };
-  }, [dossierParam, nomParDossierId]);
+  }, [dossierParam, nomParDossierId, t]);
 
   // Construit une URL en préservant le filtre dossier et en changeant la vue.
   function lienVers(vue: ModeVue): string {
@@ -253,7 +255,7 @@ export function CandidaturesView() {
       await supprimer(id);
     } catch {
       setErreurAction(
-        `La candidature chez ${entreprise} n'a pas été supprimée. Vérifiez votre connexion et réessayez.`,
+        t("La candidature chez {entreprise} n'a pas été supprimée. Vérifiez votre connexion et réessayez.", { entreprise }),
       );
     }
   }
@@ -309,7 +311,7 @@ export function CandidaturesView() {
     } catch {
       // La sélection est conservée, pour pouvoir réessayer directement.
       setErreurAction(
-        "Les candidatures sélectionnées n'ont pas été supprimées. Vérifiez votre connexion et réessayez.",
+        t("Les candidatures sélectionnées n'ont pas été supprimées. Vérifiez votre connexion et réessayez."),
       );
     }
   }
@@ -324,7 +326,7 @@ export function CandidaturesView() {
       await modifier(id, { statut: nouveauStatut });
     } catch {
       setErreurAction(
-        `Le statut de la candidature chez ${candidature.entreprise} n'a pas été modifié. Vérifiez votre connexion et réessayez.`,
+        t("Le statut de la candidature chez {entreprise} n'a pas été modifié. Vérifiez votre connexion et réessayez.", { entreprise: candidature.entreprise }),
       );
     }
   }
@@ -332,13 +334,13 @@ export function CandidaturesView() {
   // Exporte les candidatures du périmètre affiché (toutes, ou celles du dossier).
   function exporter() {
     telechargerTexte(
-      `landed-candidatures-${aujourdhui}.csv`,
-      candidaturesVersCsv(candidaturesAffichees, nomParDossierId),
+      `landed-${t.langue === "en" ? "applications" : "candidatures"}-${aujourdhui}.csv`,
+      candidaturesVersCsv(candidaturesAffichees, nomParDossierId, t.langue),
     );
   }
 
   function libelleCandidatures(n: number): string {
-    return n === 1 ? "1 candidature" : `${n} candidatures`;
+    return t.nombre(n, "{n} candidature", "{n} candidatures");
   }
 
   return (
@@ -352,7 +354,7 @@ export function CandidaturesView() {
             <Button onClick={ouvrirAjout}>
               <Plus className="size-4" />
               <span>
-                Ajouter<span className="max-sm:sr-only"> une candidature</span>
+                {t("Ajouter")}<span className="max-sm:sr-only"> {t("une candidature")}</span>
               </span>
             </Button>
             <DropdownMenu>
@@ -360,8 +362,8 @@ export function CandidaturesView() {
                 <Button
                   variant="outline"
                   size="icon"
-                  aria-label="Importer ou exporter"
-                  title="Importer ou exporter"
+                  aria-label={t("Importer ou exporter")}
+                  title={t("Importer ou exporter")}
                 >
                   <MoreHorizontal className="size-4" />
                 </Button>
@@ -372,14 +374,14 @@ export function CandidaturesView() {
                   onSelect={() => setImportOuvert(true)}
                 >
                   <FileUp className="size-4" />
-                  Importer un tableau
+                  {t("Importer un tableau")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={candidaturesAffichees.length === 0}
                   onSelect={exporter}
                 >
                   <FileDown className="size-4" />
-                  Exporter vers Excel (CSV)
+                  {t("Exporter vers Excel (CSV)")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -390,9 +392,9 @@ export function CandidaturesView() {
       {/* Accès Gmail expiré : les nouvelles réponses ne sont plus signalées. */}
       {gmailExpire && (
         <p className="mb-4 text-sm text-muted-foreground">
-          L&apos;accès à Gmail a expiré.{" "}
+          {t("L'accès à Gmail a expiré.")}{" "}
           <Link href="/profil" className="text-primary hover:underline">
-            Reconnecter Gmail
+            {t("Reconnecter Gmail")}
           </Link>
         </p>
       )}
@@ -409,7 +411,7 @@ export function CandidaturesView() {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Fermer le message"
+              aria-label={t("Fermer le message")}
               onClick={() => setErreurAction(null)}
             >
               <X className="size-4" />
@@ -442,10 +444,11 @@ export function CandidaturesView() {
       {vueParam === "tableau" && nombreSelectionne > 0 && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-accent/40 max-md:hidden px-4 py-2.5">
           <span className="text-sm text-foreground">
-            <span className="font-medium">
-              {libelleCandidatures(nombreSelectionne)}
-            </span>{" "}
-            sélectionnée{nombreSelectionne > 1 ? "s" : ""}
+            {t.nombre(
+              nombreSelectionne,
+              "{n} candidature sélectionnée",
+              "{n} candidatures sélectionnées",
+            )}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -453,7 +456,7 @@ export function CandidaturesView() {
               size="sm"
               onClick={() => setSelection(new Set())}
             >
-              Annuler la sélection
+              {t("Annuler la sélection")}
             </Button>
             <Button
               size="sm"
@@ -461,7 +464,7 @@ export function CandidaturesView() {
               className="bg-danger text-white hover:bg-danger/90"
             >
               <Trash2 className="size-4" />
-              Supprimer la sélection ({nombreSelectionne})
+              {t("Supprimer la sélection ({n})", { n: nombreSelectionne })}
             </Button>
           </div>
         </div>
@@ -510,20 +513,20 @@ export function CandidaturesView() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer cette candidature ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("Supprimer cette candidature ?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {candidatureASupprimer
-                ? `La candidature « ${candidatureASupprimer.poste} » chez ${candidatureASupprimer.entreprise} sera définitivement supprimée, avec ses entretiens. Cette action est irréversible.`
+                ? t("La candidature « {poste} » chez {entreprise} sera définitivement supprimée, avec ses entretiens. Cette action est irréversible.", { poste: candidatureASupprimer.poste, entreprise: candidatureASupprimer.entreprise })
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmerSuppression}
               className="bg-danger text-white hover:bg-danger/90"
             >
-              Supprimer
+              {t("Supprimer")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -537,21 +540,29 @@ export function CandidaturesView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Supprimer {libelleCandidatures(nombreSelectionne)} ?
+              {t("Supprimer {quoi} ?", {
+                quoi: libelleCandidatures(nombreSelectionne),
+              })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Vous êtes sur le point de supprimer définitivement{" "}
-              {libelleCandidatures(nombreSelectionne)}. Cette action est{" "}
-              <strong>irréversible</strong>.
+              {t.riche(
+                "Vous êtes sur le point de supprimer définitivement {quoi}. Cette action est {irreversible}.",
+                {
+                  quoi: libelleCandidatures(nombreSelectionne),
+                  irreversible: <strong>{t("irréversible")}</strong>,
+                },
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={executerSuppressionMultiple}
               className="bg-danger text-white hover:bg-danger/90"
             >
-              Supprimer {libelleCandidatures(nombreSelectionne)}
+              {t("Supprimer {quoi}", {
+                quoi: libelleCandidatures(nombreSelectionne),
+              })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -574,19 +585,20 @@ function VueToggle({
   vueActuelle: ModeVue;
   hrefVers: (vue: ModeVue) => string;
 }) {
+  const t = useT();
   return (
     <div className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
       <BoutonVue
         href={hrefVers("tableau")}
         actif={vueActuelle === "tableau"}
         icone={<List className="size-4" />}
-        libelle="Tableau"
+        libelle={t("Tableau")}
       />
       <BoutonVue
         href={hrefVers("kanban")}
         actif={vueActuelle === "kanban"}
         icone={<LayoutGrid className="size-4" />}
-        libelle="Kanban"
+        libelle={t("Kanban")}
       />
     </div>
   );

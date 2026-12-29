@@ -61,11 +61,15 @@ function decouper(texte: string, separateur: string): Tableau {
   return lignes;
 }
 
-// « ; » et marque d'encodage au début : s'ouvre directement dans Excel en français.
-export function ecrireCsv(lignes: Tableau): string {
+// Marque d'encodage au début : les accents s'affichent correctement dans Excel. Excel en
+// français attend « ; » entre les cellules, Excel en anglais « , ».
+export function ecrireCsv(
+  lignes: Tableau,
+  separateur: ";" | "," = ";",
+): string {
   return (
     "\uFEFF" +
-    lignes.map((ligne) => ligne.map(protegerCellule).join(";")).join("\r\n") +
+    lignes.map((ligne) => ligne.map(protegerCellule).join(separateur)).join("\r\n") +
     "\r\n"
   );
 }
@@ -74,7 +78,7 @@ export function ecrireCsv(lignes: Tableau): string {
 // « - » ou « @ » : l'apostrophe l'en empêche. « retirerApostrophe » fait l'inverse.
 function protegerCellule(valeur: string): string {
   const texte = /^[=+\-@\t\r]/.test(valeur) ? `'${valeur}` : valeur;
-  return /[";\r\n]/.test(texte) ? `"${texte.replaceAll('"', '""')}"` : texte;
+  return /[";,\r\n]/.test(texte) ? `"${texte.replaceAll('"', '""')}"` : texte;
 }
 
 export function retirerApostrophe(texte: string): string {

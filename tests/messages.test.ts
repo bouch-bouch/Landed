@@ -18,20 +18,31 @@ const entretien: Entretien = {
 describe("modèles de messages", () => {
   it.each(CLES_MODELES)("« %s » reprend la candidature et signe", (cle) => {
     const vers = { nom: "Camille Martin", email: "" };
-    const { objet, texte } = redigerMessage(cle, candidature, entretien, vers, "Alex Durand", "2027-01-08");
+    const { objet, texte } = redigerMessage(cle, candidature, entretien, vers, "Alex Durand", "2027-01-08", "fr");
     expect(`${objet}\n${texte}`).toContain(cle === "contact" ? "Exemple" : "Stage M&A");
     expect(texte.startsWith("Bonjour Camille Martin,\n\n")).toBe(true);
     expect(texte.endsWith("Bien cordialement,\n\nAlex Durand")).toBe(true);
     expect(texte).not.toMatch(/undefined|null| {2}/);
   });
 
+  it.each(CLES_MODELES)("« %s » existe aussi en anglais", (cle) => {
+    const vers = { nom: "Camille Martin", email: "" };
+    const message = redigerMessage(cle, candidature, entretien, vers, "Alex Durand", "2027-01-08", "en");
+    const tout = `${message.objet}\n${message.texte}`;
+    expect(tout).toContain(cle === "contact" ? "Exemple" : "Stage M&A");
+    expect(tout).not.toMatch(/undefined|null| {2}|[éèêàçù«»]|\b(le|la|les|du|vous|votre)\b/i);
+    expect(message.texte).toMatch(/\n\nAlex Durand$/);
+    // Le destinataire inconnu et la signature manquante restent signalés.
+    expect(passagesACompleter(redigerMessage(cle, candidature, null, null, "", "2027-01-08", "en"))).toContain("[Your full name]");
+  });
+
   it("précise les dates, avec l'année si elle est passée", () => {
-    expect(redigerMessage("relance", candidature, null, null, "", "2027-01-08").texte).toContain("envoyée le 1er décembre 2026.");
-    expect(redigerMessage("remerciement", candidature, entretien, null, "", "2027-01-08").texte).toContain("le 7 janvier au sujet");
+    expect(redigerMessage("relance", candidature, null, null, "", "2027-01-08", "fr").texte).toContain("envoyée le 1er décembre 2026.");
+    expect(redigerMessage("remerciement", candidature, entretien, null, "", "2027-01-08", "fr").texte).toContain("le 7 janvier au sujet");
   });
 
   it("signale ce qui reste à compléter", () => {
-    const message = redigerMessage("relanceEntretien", candidature, null, null, "", "2027-01-08");
+    const message = redigerMessage("relanceEntretien", candidature, null, null, "", "2027-01-08", "fr");
     expect(passagesACompleter(message)).toEqual(["[Votre prénom et nom]"]);
   });
 

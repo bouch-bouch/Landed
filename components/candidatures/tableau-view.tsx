@@ -32,26 +32,21 @@ import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import { useTelephone } from "@/lib/ecran";
 import { cn } from "@/lib/utils";
 import type { Candidature } from "@/lib/candidatures/types";
+import { dateComplete } from "@/lib/i18n/dates";
+import { aTraduire } from "@/lib/i18n/traduire";
+import { useT } from "@/lib/i18n/contexte";
 
 // Colonnes affichées (+ une colonne d'actions à la fin, + la case à cocher
 // au début, qui sont rendues à part).
 const colonnes = [
-  "Entreprise",
-  "Poste",
-  "Statut",
-  "Dossier",
-  "Date de candidature",
-  "Prochaine action",
-  "Relance",
+  aTraduire("Entreprise"),
+  aTraduire("Poste"),
+  aTraduire("Statut"),
+  aTraduire("Dossier"),
+  aTraduire("Date de candidature"),
+  aTraduire("Prochaine action"),
+  aTraduire("Relance"),
 ];
-
-// Transforme une date "AAAA-MM-JJ" en "JJ/MM/AAAA" pour l'affichage.
-function formaterDate(date: string): string {
-  if (!date) return "—";
-  const [annee, mois, jour] = date.split("-");
-  if (!annee || !mois || !jour) return date;
-  return `${jour}/${mois}/${annee}`;
-}
 
 type Props = {
   candidatures: Candidature[];
@@ -88,6 +83,7 @@ export function TableauView({
   onModifier,
   onSupprimer,
 }: Props) {
+  const t = useT();
   // Téléphone : des cartes à la place du tableau, trop large. Les messages
   // « Chargement » et « Aucune candidature » restent ceux du tableau.
   const telephone = useTelephone();
@@ -97,7 +93,6 @@ export function TableauView({
         candidatures={candidatures}
         nomParDossierId={nomParDossierId}
         aujourdhui={aujourdhui}
-        formaterDate={formaterDate}
         onModifier={onModifier}
         onSupprimer={onSupprimer}
       />
@@ -116,15 +111,15 @@ export function TableauView({
                 checked={etatToutSelectionner}
                 onCheckedChange={(coche) => onToggleTous(coche === true)}
                 disabled={candidatures.length === 0}
-                aria-label="Tout sélectionner"
+                aria-label={t("Tout sélectionner")}
               />
             </TableHead>
             {colonnes.map((colonne) => (
-              <TableHead key={colonne}>{colonne}</TableHead>
+              <TableHead key={colonne}>{t(colonne)}</TableHead>
             ))}
             {/* Colonne d'actions (sans titre visible) */}
             <TableHead className="w-20 text-right">
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t("Actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -136,7 +131,7 @@ export function TableauView({
                 colSpan={colonnes.length + 2}
                 className="px-4 py-16 text-center text-sm whitespace-normal text-muted-foreground"
               >
-                Chargement…
+                {t("Chargement…")}
               </TableCell>
             </TableRow>
           )}
@@ -149,10 +144,10 @@ export function TableauView({
                 className="px-4 py-16 text-center text-sm whitespace-normal text-muted-foreground"
               >
                 {totalCandidatures === 0
-                  ? "Aucune candidature pour le moment. Cliquez sur « Ajouter une candidature » pour commencer."
+                  ? t("Aucune candidature pour le moment. Cliquez sur « Ajouter une candidature » pour commencer.")
                   : totalDansPerimetre === 0
-                    ? "Aucune candidature dans ce dossier."
-                    : "Aucune candidature ne correspond à votre recherche ou à vos filtres."}
+                    ? t("Aucune candidature dans ce dossier.")
+                    : t("Aucune candidature ne correspond à votre recherche ou à vos filtres.")}
               </TableCell>
             </TableRow>
           )}
@@ -200,7 +195,7 @@ export function TableauView({
                         onCheckedChange={(coche) =>
                           onToggleLigne(candidature.id, coche === true)
                         }
-                        aria-label={`Sélectionner ${candidature.entreprise}`}
+                        aria-label={t("Sélectionner {entreprise}", { entreprise: candidature.entreprise })}
                       />
                     </TableCell>
                     <TableCell className="font-medium">
@@ -218,7 +213,9 @@ export function TableauView({
                         : "—"}
                     </TableCell>
                     <TableCell>
-                      {formaterDate(candidature.dateCandidature)}
+                      {candidature.dateCandidature
+                        ? dateComplete(candidature.dateCandidature, t.langue)
+                        : "—"}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {candidature.prochaineAction || "—"}
@@ -248,8 +245,8 @@ export function TableauView({
                             asChild
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Voir l'offre de ${candidature.entreprise}`}
-                            title="Voir l'offre"
+                            aria-label={t("Voir l'offre de {entreprise}", { entreprise: candidature.entreprise })}
+                            title={t("Voir l'offre")}
                             onClick={(e) => e.stopPropagation()}
                           >
                             <a
@@ -264,7 +261,7 @@ export function TableauView({
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Supprimer la candidature ${candidature.entreprise}`}
+                          aria-label={t("Supprimer la candidature {entreprise}", { entreprise: candidature.entreprise })}
                           onClick={(e) => {
                             e.stopPropagation();
                             onSupprimer(candidature);

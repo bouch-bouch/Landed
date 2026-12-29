@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { traduireErreur } from "@/lib/auth/erreurs";
 import { creerClientNavigateur } from "@/lib/supabase/client";
+import { useT } from "@/lib/i18n/contexte";
 
 type Props = {
   jeton: string | null; // Lien de Landed (« token_hash »)
@@ -32,6 +33,7 @@ type Props = {
 };
 
 export function NouveauMotDePasse({ jeton, avecCode }: Props) {
+  const t = useT();
   const [motDePasse, setMotDePasse] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -70,7 +72,7 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
     evenement.preventDefault();
     setErreur(null);
     if (motDePasse !== confirmation) {
-      setErreur("Les deux mots de passe sont différents.");
+      setErreur(t("Les deux mots de passe sont différents."));
       return;
     }
     setEnCours(true);
@@ -86,7 +88,7 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
         // Une coupure du réseau ne veut pas dire que le lien est mauvais.
         if (error.status && error.status < 500 && error.status !== 429)
           setLienRefuse(true);
-        else setErreur(traduireErreur(error.message));
+        else setErreur(t(traduireErreur(error.message)));
         return;
       }
       lienAccepte.current = true;
@@ -94,7 +96,7 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
     if (!lienAccepte.current) {
       setEnCours(false);
       setErreur(
-        "Le lien est en cours de vérification. Réessayez dans un instant.",
+        t("Le lien est en cours de vérification. Réessayez dans un instant."),
       );
       return;
     }
@@ -102,7 +104,7 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
     const { error } = await auth.updateUser({ password: motDePasse });
     if (error) {
       setEnCours(false);
-      setErreur(traduireErreur(error.message));
+      setErreur(t(traduireErreur(error.message)));
       return;
     }
     // Déconnecte les autres appareils : quelqu'un d'autre a pu connaître l'ancien mot
@@ -117,23 +119,22 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
       <Card>
         <CardHeader>
           <CardTitle className="font-heading text-xl">
-            Ce lien ne fonctionne plus
+            {t("Ce lien ne fonctionne plus")}
           </CardTitle>
           <CardDescription>
-            Il a expiré ou a déjà servi. Seul le lien du dernier email reçu est
-            valable.
+            {t("Il a expiré ou a déjà servi. Seul le lien du dernier email reçu est valable.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Button asChild>
-            <Link href="/mot-de-passe-oublie">Demander un nouveau lien</Link>
+            <Link href="/mot-de-passe-oublie">{t("Demander un nouveau lien")}</Link>
           </Button>
           <p className="text-center text-sm">
             <Link
               href="/login"
               className="font-medium text-primary hover:underline"
             >
-              Retour à la connexion
+              {t("Retour à la connexion")}
             </Link>
           </p>
         </CardContent>
@@ -144,17 +145,16 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
     <Card>
       <CardHeader>
         <CardTitle className="font-heading text-xl">
-          Nouveau mot de passe
+          {t("Nouveau mot de passe")}
         </CardTitle>
         <CardDescription>
-          Une fois enregistré, vous serez connecté ici et déconnecté de vos
-          autres appareils.
+          {t("Une fois enregistré, vous serez connecté ici et déconnecté de vos autres appareils.")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={enregistrer} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="motDePasse">Nouveau mot de passe</Label>
+            <Label htmlFor="motDePasse">{t("Nouveau mot de passe")}</Label>
             <Input
               id="motDePasse"
               type="password"
@@ -163,11 +163,11 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
               autoComplete="new-password"
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
-              placeholder="Au moins 6 caractères"
+              placeholder={t("Au moins 6 caractères")}
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="confirmation">Le même, une seconde fois</Label>
+            <Label htmlFor="confirmation">{t("Le même, une seconde fois")}</Label>
             <Input
               id="confirmation"
               type="password"
@@ -183,7 +183,7 @@ export function NouveauMotDePasse({ jeton, avecCode }: Props) {
             </p>
           )}
           <Button type="submit" disabled={enCours} className="mt-1">
-            {enCours ? "Veuillez patienter…" : "Enregistrer"}
+            {enCours ? t("Veuillez patienter…") : t("Enregistrer")}
           </Button>
         </form>
       </CardContent>

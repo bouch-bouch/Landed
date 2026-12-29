@@ -3,27 +3,48 @@
 // =========================================================================
 
 import { ecrireCsv } from "@/lib/tableur/csv";
-import { CHAMPS_IMPORT, LIBELLES_CHAMPS } from "./import";
+import { CHAMPS_IMPORT, LIBELLES_CHAMPS, type ChampImport } from "./import";
 import type { Candidature } from "./types";
+import type { Langue } from "@/lib/i18n/langues";
+import { traducteur } from "@/lib/i18n/traduire";
 
-// Mêmes titres de colonnes que l'import, qui sait donc relire ce fichier.
+// Champs dont la valeur vient d'une liste de Landed : elle est traduite. Les autres sont
+// ce que l'utilisateur a écrit.
+const CHAMPS_A_CHOIX: ReadonlySet<ChampImport> = new Set([
+  "statut",
+  "typeContrat",
+  "source",
+  "niveauInteret",
+]);
+
+// Titres et valeurs dans la langue affichée. L'import sait relire les deux langues.
 export function candidaturesVersCsv(
   candidatures: Candidature[],
   nomParDossierId: Map<string, string>,
+  langue: Langue,
 ): string {
-  return ecrireCsv([
-    [...CHAMPS_IMPORT.map((champ) => LIBELLES_CHAMPS[champ]), "Autres contacts"],
+  const t = traducteur(langue);
+  return ecrireCsv(
+    [
+    [
+      ...CHAMPS_IMPORT.map((champ) => t(LIBELLES_CHAMPS[champ])),
+      t("Autres contacts"),
+    ],
     ...candidatures.map((c) => [
       ...CHAMPS_IMPORT.map((champ) =>
         champ === "dossier"
           ? ((c.dossierId && nomParDossierId.get(c.dossierId)) ?? "")
-          : c[champ],
+          : CHAMPS_A_CHOIX.has(champ)
+            ? t(c[champ])
+            : c[champ],
       ),
       c.autresContacts
         .map(({ nom, email }) => (nom && email ? `${nom} <${email}>` : nom || email))
         .join(", "),
     ]),
-  ]);
+    ],
+    langue === "en" ? "," : ";",
+  );
 }
 
 export function telechargerTexte(nom: string, contenu: string) {

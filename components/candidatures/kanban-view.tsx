@@ -38,6 +38,7 @@ import {
   type Statut,
   type TonStatut,
 } from "@/lib/candidatures/types";
+import { useT } from "@/lib/i18n/contexte";
 
 // Couleur (pastille / bande) associée à chaque « ton » de statut.
 // Sert à la fois pour la pastille du titre de colonne et la bande latérale
@@ -87,6 +88,7 @@ export function KanbanView({
   onCardClick,
   onStatutChange,
 }: Props) {
+  const t = useT();
   // Carte actuellement en cours de drag (sert au DragOverlay).
   const [carteDragee, setCarteDragee] = useState<Candidature | null>(null);
   // Déplacement au doigt (et non à la souris) ?
@@ -133,7 +135,7 @@ export function KanbanView({
   if (!pretes) {
     return (
       <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground">
-        Chargement…
+        {t("Chargement…")}
       </div>
     );
   }
@@ -207,6 +209,7 @@ function Colonne({
   aujourdhui: string;
   onCardClick: (c: Candidature) => void;
 }) {
+  const t = useT();
   // Zone de dépôt : l'id du droppable = le statut (la carte lâchée ici
   // récupère ce statut).
   const { setNodeRef, isOver } = useDroppable({ id: statut });
@@ -220,7 +223,7 @@ function Colonne({
         <div className="flex items-center gap-2 truncate">
           <span className={cn("size-2 shrink-0 rounded-full", couleurPoint)} />
           <h3 className="truncate text-sm font-medium text-foreground">
-            {statut}
+            {t(statut)}
           </h3>
         </div>
         <span className="ml-2 shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">

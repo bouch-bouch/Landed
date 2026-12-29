@@ -58,20 +58,28 @@ import {
   listerCandidaturesUtilisantCv,
 } from "@/lib/candidatures/db";
 import { useCandidatures } from "@/lib/candidatures/store";
+import { useT } from "@/lib/i18n/contexte";
+import { localeDe } from "@/lib/i18n/langues";
+import { aTraduire, type Traduire } from "@/lib/i18n/traduire";
 
 // --- Petits utilitaires d'affichage ---------------------------------------
 
 // Affiche une taille de fichier en Ko ou Mo (lisible).
-function tailleLisible(octets: number): string {
+function tailleLisible(octets: number, t: Traduire): string {
   if (!octets) return "";
-  if (octets < 1024 * 1024) return `${Math.round(octets / 1024)} Ko`;
-  return `${(octets / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+  if (octets < 1024 * 1024)
+    return t("{n} Ko", { n: Math.round(octets / 1024) });
+  const n = (octets / (1024 * 1024)).toLocaleString(localeDe(t.langue), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return t("{n} Mo", { n });
 }
 
-// Affiche une date ISO au format français « 24 juin 2026 ».
-function dateLisible(iso: string): string {
+// Affiche une date ISO : « 24 juin 2026 ».
+function dateLisible(iso: string, t: Traduire): string {
   try {
-    return new Date(iso).toLocaleDateString("fr-FR", {
+    return new Date(iso).toLocaleDateString(localeDe(t.langue), {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -82,19 +90,23 @@ function dateLisible(iso: string): string {
 }
 
 // « Maison Verdier, Orbite Conseil et 2 autres » : au plus trois noms, sans doublon.
-function listeLisible(noms: string[]): string {
+function listeLisible(noms: string[], t: Traduire): string {
   const uniques = [...new Set(noms)];
   const affiches =
     uniques.length > 3
-      ? [...uniques.slice(0, 2), `${uniques.length - 2} autres`]
+      ? [...uniques.slice(0, 2), t("{n} autres", { n: uniques.length - 2 })]
       : uniques;
-  return new Intl.ListFormat("fr").format(affiches);
+  return new Intl.ListFormat(localeDe(t.langue)).format(affiches);
 }
 
 // « 1 candidature (Orbite Conseil) ».
-function candidaturesLisibles(entreprises: string[]): string {
-  const n = entreprises.length;
-  return `${n} candidature${n > 1 ? "s" : ""} (${listeLisible(entreprises)})`;
+function candidaturesLisibles(entreprises: string[], t: Traduire): string {
+  const nombre = t.nombre(
+    entreprises.length,
+    "{n} candidature",
+    "{n} candidatures",
+  );
+  return `${nombre} (${listeLisible(entreprises, t)})`;
 }
 
 // Ce qu'on fait de l'ancien CV une fois le nouveau envoyé :
@@ -104,6 +116,7 @@ function candidaturesLisibles(entreprises: string[]): string {
 type SortAncienCv = "supprimer" | "garder" | "partout";
 
 export function ProfilView() {
+  const t = useT();
   // Pour resynchroniser les candidatures quand leur CV a changé en base.
   const { recharger: rechargerCandidatures } = useCandidatures();
 
@@ -153,7 +166,7 @@ export function ProfilView() {
     } catch (e) {
       console.error("Échec du chargement des CV :", e);
       setErreur(
-        "Vos CV n'ont pas pu être chargés. Ils ne sont pas perdus : vérifiez votre connexion, puis réessayez.",
+        aTraduire("Vos CV n'ont pas pu être chargés. Ils ne sont pas perdus : vérifiez votre connexion, puis réessayez."),
       );
     } finally {
       setChargement(false);
@@ -208,7 +221,7 @@ export function ProfilView() {
       setLabelAjout("");
     } catch (e) {
       console.error("Échec de l'envoi du CV :", e);
-      setErreur("L'envoi a échoué. Vérifiez votre connexion et réessayez.");
+      setErreur(aTraduire("L'envoi a échoué. Vérifiez votre connexion et réessayez."));
     } finally {
       setEnvoiEnCours(false);
     }
@@ -227,7 +240,7 @@ export function ProfilView() {
       } catch (e) {
         console.error("Échec du changement de CV des candidatures :", e);
         setErreur(
-          "Le nouveau CV est en place, mais vos candidatures utilisent encore l'ancien. Il reste dans « Autres versions ».",
+          aTraduire("Le nouveau CV est en place, mais vos candidatures utilisent encore l'ancien. Il reste dans « Autres versions »."),
         );
         return;
       }
@@ -237,7 +250,7 @@ export function ProfilView() {
     } catch (e) {
       console.error("Échec de la suppression de l'ancien CV :", e);
       setErreur(
-        "Le nouveau CV est en place, mais l'ancien n'a pas pu être supprimé. Il reste dans « Autres versions ».",
+        aTraduire("Le nouveau CV est en place, mais l'ancien n'a pas pu être supprimé. Il reste dans « Autres versions »."),
       );
     }
     await rechargerCandidatures();
@@ -254,7 +267,7 @@ export function ProfilView() {
     } catch (e) {
       console.error("Échec de la recherche des candidatures liées :", e);
       setErreur(
-        "Impossible de vérifier quelles candidatures utilisent ce CV. Rien n'a été modifié : réessayez.",
+        aTraduire("Impossible de vérifier quelles candidatures utilisent ce CV. Rien n'a été modifié : réessayez."),
       );
       return null;
     } finally {
@@ -306,7 +319,7 @@ export function ProfilView() {
       lien.remove();
     } catch (e) {
       console.error("Échec de la génération du lien :", e);
-      setErreur("Impossible de générer le lien de téléchargement.");
+      setErreur(aTraduire("Impossible de générer le lien de téléchargement."));
     }
   }
 
@@ -323,7 +336,7 @@ export function ProfilView() {
       if (entreprises.length > 0) await rechargerCandidatures();
     } catch (e) {
       console.error("Échec de la suppression :", e);
-      setErreur("La suppression a échoué. Réessayez plus tard.");
+      setErreur(aTraduire("La suppression a échoué. Réessayez plus tard."));
     } finally {
       setEnvoiEnCours(false);
     }
@@ -338,7 +351,7 @@ export function ProfilView() {
       await charger();
     } catch (e) {
       console.error("Échec du changement de CV principal :", e);
-      setErreur("Impossible de définir ce CV comme principal.");
+      setErreur(aTraduire("Impossible de définir ce CV comme principal."));
     } finally {
       setEnvoiEnCours(false);
     }
@@ -347,14 +360,14 @@ export function ProfilView() {
   return (
     <div>
       <PageHeader
-        title="Mon CV"
-        description="Conservez votre CV à portée de main et gardez-le à jour."
+        title={t("Mon CV")}
+        description={t("Conservez votre CV à portée de main et gardez-le à jour.")}
       />
 
       {/* Message d'erreur global (validation, envoi, etc.) */}
       {erreur && (
         <p className="mb-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
-          {erreur}
+          {t(erreur)}
         </p>
       )}
 
@@ -362,13 +375,13 @@ export function ProfilView() {
         <Card className="items-center py-16 text-center">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            Chargement…
+            {t("Chargement…")}
           </p>
         </Card>
       ) : !listeChargee ? (
         <Button variant="outline" onClick={reessayer}>
           <RefreshCw className="size-4" />
-          Réessayer
+          {t("Réessayer")}
         </Button>
       ) : (
         <div className="flex flex-col gap-6">
@@ -414,7 +427,7 @@ export function ProfilView() {
               {autresVersions.length > 0 && (
                 <div className="mb-3 flex flex-col gap-2">
                   <p className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    Autres versions
+                    {t("Autres versions")}
                   </p>
                   {autresVersions.map((cv) => (
                     <Card key={cv.id} className="p-4" size="sm">
@@ -439,20 +452,20 @@ export function ProfilView() {
                   className="inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:py-2.5"
                 >
                   <Plus className="size-4" />
-                  Ajouter une autre version
+                  {t("Ajouter une autre version")}
                 </button>
               ) : (
                 <Card className="p-4" size="sm">
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium">
-                        Nouvelle version
+                        {t("Nouvelle version")}
                       </p>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="Annuler l'ajout"
+                        aria-label={t("Annuler l'ajout")}
                         onClick={() => {
                           setAjoutOuvert(false);
                           setLabelAjout("");
@@ -466,13 +479,13 @@ export function ProfilView() {
                         htmlFor="label-version"
                         className="text-xs text-muted-foreground"
                       >
-                        Libellé (optionnel) — ex. « PE », « M&A »
+                        {t("Libellé (optionnel) — ex. « PE », « M&A »")}
                       </label>
                       <Input
                         id="label-version"
                         value={labelAjout}
                         onChange={(e) => setLabelAjout(e.target.value)}
-                        placeholder="Libellé"
+                        placeholder={t("Libellé")}
                         className="h-8 max-w-xs"
                       />
                     </div>
@@ -489,7 +502,7 @@ export function ProfilView() {
                         ) : (
                           <UploadCloud className="size-4" />
                         )}
-                        Choisir un fichier
+                        {t("Choisir un fichier")}
                       </Button>
                       <input
                         ref={refAjouter}
@@ -519,7 +532,7 @@ export function ProfilView() {
       {/* Indication discrète sur les contraintes d'envoi */}
       {listeChargee && (
         <p className="mt-6 text-xs text-muted-foreground">
-          Formats acceptés : PDF, DOC, DOCX. Taille maximale : 5 Mo.
+          {t("Formats acceptés : PDF, DOC, DOCX. Taille maximale : 5 Mo.")}
         </p>
       )}
 
@@ -532,28 +545,28 @@ export function ProfilView() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce CV ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("Supprimer ce CV ?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {aSupprimer
-                ? `Le fichier « ${aSupprimer.cv.fileName} » sera définitivement supprimé. Cette action est irréversible.`
+                ? t("Le fichier « {fileName} » sera définitivement supprimé. Cette action est irréversible.", { fileName: aSupprimer.cv.fileName })
                 : ""}
             </AlertDialogDescription>
             {aSupprimer && aSupprimer.entreprises.length > 0 && (
               <p className="mt-1 text-sm wrap-anywhere text-foreground">
-                Il est utilisé par{" "}
-                {candidaturesLisibles(aSupprimer.entreprises)}. Rien d&apos;autre
-                ne sera supprimé, mais vous n&apos;y retrouverez plus le CV
-                envoyé.
+                {t(
+                  "Il est utilisé par {candidatures}. Rien d'autre ne sera supprimé, mais vous n'y retrouverez plus le CV envoyé.",
+                  { candidatures: candidaturesLisibles(aSupprimer.entreprises, t) },
+                )}
               </p>
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmerSuppression}
               className="bg-danger text-white hover:bg-danger/90"
             >
-              Supprimer
+              {t("Supprimer")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -568,35 +581,34 @@ export function ProfilView() {
       >
         <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle>Que faire de l&apos;ancien CV ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("Que faire de l'ancien CV ?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {aRemplacer
-                ? `« ${aRemplacer.ancien.fileName} » est utilisé par ${candidaturesLisibles(aRemplacer.entreprises)}.`
+                ? t("« {fichier} » est utilisé par {candidatures}.", {
+                    fichier: aRemplacer.ancien.fileName,
+                    candidatures: candidaturesLisibles(aRemplacer.entreprises, t),
+                  })
                 : ""}
             </AlertDialogDescription>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-left text-sm text-foreground marker:text-primary">
               <li>
-                <strong className="font-medium">Garder l&apos;ancien</strong> :
-                vos candidatures conservent le CV réellement envoyé. Le nouveau
-                servira pour les prochaines.
+                <strong className="font-medium">{t("Garder l'ancien")}</strong> {t(": vos candidatures conservent le CV réellement envoyé. Le nouveau servira pour les prochaines.")}
               </li>
               <li>
-                <strong className="font-medium">Remplacer partout</strong> : vos
-                candidatures passent au nouveau CV et l&apos;ancien est supprimé
-                définitivement.
+                <strong className="font-medium">{t("Remplacer partout")}</strong> {t(": vos candidatures passent au nouveau CV et l'ancien est supprimé définitivement.")}
               </li>
             </ul>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
             <AlertDialogAction
               variant="outline"
               onClick={() => confirmerRemplacement("partout")}
             >
-              Remplacer partout
+              {t("Remplacer partout")}
             </AlertDialogAction>
             <AlertDialogAction onClick={() => confirmerRemplacement("garder")}>
-              Garder l&apos;ancien
+              {t("Garder l'ancien")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -625,7 +637,8 @@ function CarteCv({
   onRendrePrincipal?: () => void;
   envoiEnCours: boolean;
 }) {
-  const taille = tailleLisible(cv.fileSize);
+  const t = useT();
+  const taille = tailleLisible(cv.fileSize, t);
 
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -649,12 +662,12 @@ function CarteCv({
           {principal && (
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
               <Star className="size-3" />
-              Principal
+              {t("Principal")}
             </span>
           )}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Ajouté le {dateLisible(cv.createdAt)}
+          {t("Ajouté le {date}", { date: dateLisible(cv.createdAt, t) })}
           {taille ? ` · ${taille}` : ""}
         </p>
       </div>
@@ -668,7 +681,7 @@ function CarteCv({
           onClick={onTelecharger}
         >
           <Download className="size-4" />
-          Télécharger
+          {t("Télécharger")}
         </Button>
 
         {/* Remplacer : uniquement sur le CV principal */}
@@ -685,7 +698,7 @@ function CarteCv({
             ) : (
               <RefreshCw className="size-4" />
             )}
-            Remplacer
+            {t("Remplacer")}
           </Button>
         )}
 
@@ -699,7 +712,7 @@ function CarteCv({
             disabled={envoiEnCours}
           >
             <Star className="size-4" />
-            Définir comme principal
+            {t("Définir comme principal")}
           </Button>
         )}
 
@@ -707,7 +720,7 @@ function CarteCv({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Supprimer ce CV"
+          aria-label={t("Supprimer ce CV")}
           onClick={onSupprimer}
           disabled={envoiEnCours}
           className="text-muted-foreground hover:text-danger"
@@ -733,6 +746,7 @@ function ZoneDepot({
   envoiEnCours: boolean;
   onFichier: (fichier: File) => void;
 }) {
+  const t = useT();
   const refInput = useRef<HTMLInputElement>(null);
 
   return (
@@ -764,10 +778,10 @@ function ZoneDepot({
       </div>
       <div>
         <p className="font-medium text-foreground">
-          Glissez votre CV ici
+          {t("Glissez votre CV ici")}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          ou sélectionnez un fichier depuis votre ordinateur
+          {t("ou sélectionnez un fichier depuis votre ordinateur")}
         </p>
       </div>
       <Button
@@ -777,7 +791,7 @@ function ZoneDepot({
         disabled={envoiEnCours}
         onClick={() => refInput.current?.click()}
       >
-        Choisir un fichier
+        {t("Choisir un fichier")}
       </Button>
       <input
         ref={refInput}

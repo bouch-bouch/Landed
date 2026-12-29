@@ -11,6 +11,8 @@ import {
   memeHeure,
   villeFuseau,
 } from "@/lib/entretiens/dates";
+import { dateCourte } from "@/lib/i18n/dates";
+import { useT } from "@/lib/i18n/contexte";
 import type { Entretien } from "@/lib/entretiens/types";
 
 export function HeureEntretien({
@@ -18,6 +20,7 @@ export function HeureEntretien({
 }: {
   entretien: Pick<Entretien, "debut" | "fuseau">;
 }) {
+  const t = useT();
   const { date, heure } = dansFuseau(debut, fuseau);
   const local = fuseauLocal();
   if (memeHeure(debut, fuseau, local)) return heure;
@@ -26,12 +29,12 @@ export function HeureEntretien({
   // Le décalage peut aussi changer le jour.
   const autreJour =
     chezVous.date !== date
-      ? ` le ${chezVous.date.slice(8)}/${chezVous.date.slice(5, 7)}`
+      ? t(" le {date}", { date: dateCourte(chezVous.date, t.langue) })
       : "";
-  return (
-    <>
-      {heure} (heure de {villeFuseau(fuseau)}), soit {chezVous.heure}
-      {autreJour} pour vous
-    </>
-  );
+  return t("{heure} (heure de {ville}), soit {heureLocale}{autreJour} pour vous", {
+    heure,
+    ville: villeFuseau(fuseau),
+    heureLocale: chezVous.heure,
+     autreJour,
+  });
 }

@@ -60,14 +60,22 @@ import {
   type EntretienSansId,
   type FormatEntretien,
 } from "@/lib/entretiens/types";
+import { aTraduire } from "@/lib/i18n/traduire";
+import { useT } from "@/lib/i18n/contexte";
 
 // Un entretien fait logiquement passer ces candidatures à « Entretien ».
 const STATUTS_AVANT_ENTRETIEN: Statut[] = ["À postuler", "Postulé", "Relancé"];
 
 const LIEU: Record<FormatEntretien, { libelle: string; exemple: string }> = {
-  Visio: { libelle: "Lien de la visio", exemple: "https://…" },
-  Téléphone: { libelle: "Numéro de téléphone", exemple: "Ex : 01 23 45 67 89" },
-  "Sur place": { libelle: "Adresse", exemple: "Ex : 12 rue de la Paix, Paris" },
+  Visio: { libelle: aTraduire("Lien de la visio"), exemple: "https://…" },
+  Téléphone: {
+    libelle: aTraduire("Numéro de téléphone"),
+    exemple: aTraduire("Ex : 01 23 45 67 89"),
+  },
+  "Sur place": {
+    libelle: aTraduire("Adresse"),
+    exemple: aTraduire("Ex : 12 rue de la Paix, Paris"),
+  },
 };
 
 const FUSEAU_PARIS = "Europe/Paris";
@@ -102,10 +110,16 @@ function champsModifies(
 function messageEchec(erreur: unknown): string {
   const code = (erreur as { code?: string } | null)?.code;
   if (code === "PGRST116")
-    return "Cet entretien n'existe plus : il a été supprimé ailleurs. Copiez vos notes si besoin, puis fermez cette fenêtre.";
+    return aTraduire(
+      "Cet entretien n'existe plus : il a été supprimé ailleurs. Copiez vos notes si besoin, puis fermez cette fenêtre.",
+    );
   if (code === "42501" || code === "23503")
-    return "Cette candidature n'existe plus : elle a été supprimée ailleurs. Copiez vos notes si besoin, puis fermez cette fenêtre.";
-  return "L'entretien n'a pas été enregistré. Votre saisie est conservée : vérifiez votre connexion et réessayez.";
+    return aTraduire(
+      "Cette candidature n'existe plus : elle a été supprimée ailleurs. Copiez vos notes si besoin, puis fermez cette fenêtre.",
+    );
+  return aTraduire(
+    "L'entretien n'a pas été enregistré. Votre saisie est conservée : vérifiez votre connexion et réessayez.",
+  );
 }
 
 type Props = {
@@ -158,6 +172,7 @@ function Formulaire({
   enCours,
   setEnCours,
 }: Props & { enCours: boolean; setEnCours: (enCours: boolean) => void }) {
+  const t = useT();
   const { candidatures, modifier: modifierCandidature } = useCandidatures();
   const { ajouter, modifier, supprimer, recharger } = useEntretiens();
 
@@ -228,12 +243,12 @@ function Formulaire({
 
     const nouvelles: typeof erreurs = {};
     if (!valeurs.candidatureId)
-      nouvelles.candidatureId = "Choisissez une candidature.";
-    if (!valeurs.date) nouvelles.date = "La date est obligatoire.";
+      nouvelles.candidatureId = t("Choisissez une candidature.");
+    if (!valeurs.date) nouvelles.date = t("La date est obligatoire.");
     // Année tapée sur deux chiffres (« 27 ») ou trop longue.
     else if (!/^20\d\d-/.test(valeurs.date))
-      nouvelles.date = "Vérifiez l'année (ex. : 2027).";
-    if (!valeurs.heure) nouvelles.heure = "L'heure est obligatoire.";
+      nouvelles.date = t("Vérifiez l'année (ex. : 2027).");
+    if (!valeurs.heure) nouvelles.heure = t("L'heure est obligatoire.");
     setErreurs(nouvelles);
     if (Object.keys(nouvelles).length > 0) {
       const champ = document.getElementById(
@@ -267,7 +282,7 @@ function Formulaire({
       else await ajouter(nouvelId, donnees);
     } catch (e) {
       Object.keys(champs).forEach((c) => champsDejaEnvoyes.current.add(c));
-      setErreurAction(messageEchec(e));
+      setErreurAction(t(messageEchec(e)));
       // Supprimé ailleurs : on retire aussi l'entretien de la liste affichée.
       if ((e as { code?: string })?.code === "PGRST116") void recharger();
       setEnCours(false);
@@ -280,7 +295,7 @@ function Formulaire({
       } catch (e) {
         console.error("Échec du changement de statut :", e);
         setErreurAction(
-          "L'entretien est bien enregistré, mais le statut de la candidature n'a pas changé. Vous pouvez le modifier dans la candidature.",
+          t("L'entretien est bien enregistré, mais le statut de la candidature n'a pas changé. Vous pouvez le modifier dans la candidature."),
         );
         setTermine(true);
         setEnCours(false);
@@ -301,7 +316,7 @@ function Formulaire({
       onOpenChange(false);
     } catch {
       setErreurAction(
-        "L'entretien n'a pas été supprimé. Vérifiez votre connexion et réessayez.",
+        t("L'entretien n'a pas été supprimé. Vérifiez votre connexion et réessayez."),
       );
       setEnCours(false);
     }
@@ -311,12 +326,12 @@ function Formulaire({
     <>
       <DialogHeader className="px-6 pt-6 pb-4">
         <DialogTitle className="text-lg">
-          {entretien ? "Modifier l'entretien" : "Ajouter un entretien"}
+          {entretien ? t("Modifier l'entretien") : t("Ajouter un entretien")}
         </DialogTitle>
         <DialogDescription className="pr-6 wrap-anywhere">
           {candidatureImposee
             ? `${candidatureImposee.entreprise} — ${candidatureImposee.poste}`
-            : "Rattachez l'entretien à l'une de vos candidatures."}
+            : t("Rattachez l'entretien à l'une de vos candidatures.")}
         </DialogDescription>
       </DialogHeader>
 
@@ -327,7 +342,7 @@ function Formulaire({
         <div className="relative grid min-h-0 grid-cols-2 gap-4 overflow-y-auto px-6 py-2 sm:max-h-[60vh] ecran-bas:max-h-none ecran-bas:shrink-0 ecran-bas:overflow-visible">
           {!candidatureImposee && (
             <div className="col-span-2 flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="entretien-candidature">Candidature *</Label>
+              <Label htmlFor="entretien-candidature">{t("Candidature *")}</Label>
               <Select
                 value={valeurs.candidatureId}
                 onValueChange={(v) => v && maj("candidatureId", v)}
@@ -337,7 +352,7 @@ function Formulaire({
                   className="w-full min-w-0"
                   aria-invalid={!!erreurs.candidatureId}
                 >
-                  <SelectValue placeholder="Choisir une candidature" />
+                  <SelectValue placeholder={t("Choisir une candidature")} />
                 </SelectTrigger>
                 <SelectContent>
                   {candidatures
@@ -362,7 +377,7 @@ function Formulaire({
           )}
 
           <div className="flex min-w-0 flex-col gap-1.5 max-[359px]:col-span-2">
-            <Label htmlFor="entretien-date">Date *</Label>
+            <Label htmlFor="entretien-date">{t("Date *")}</Label>
             <Input
               id="entretien-date"
               type="date"
@@ -376,7 +391,7 @@ function Formulaire({
           </div>
 
           <div className="flex min-w-0 flex-col gap-1.5 max-[359px]:col-span-2">
-            <Label htmlFor="entretien-heure">Heure *</Label>
+            <Label htmlFor="entretien-heure">{t("Heure *")}</Label>
             <Input
               id="entretien-heure"
               type="time"
@@ -391,7 +406,7 @@ function Formulaire({
 
           {fuseaux.length > 1 && (
             <div className="col-span-2 flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="entretien-fuseau">Cette heure est celle de</Label>
+              <Label htmlFor="entretien-fuseau">{t("Cette heure est celle de")}</Label>
               <Select
                 value={valeurs.fuseau}
                 onValueChange={(v) => v && maj("fuseau", v)}
@@ -411,7 +426,7 @@ function Formulaire({
           )}
 
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="entretien-duree">Durée</Label>
+            <Label htmlFor="entretien-duree">{t("Durée")}</Label>
             <Select
               value={String(valeurs.dureeMinutes)}
               onValueChange={(v) => v && maj("dureeMinutes", Number(v))}
@@ -432,7 +447,7 @@ function Formulaire({
           </div>
 
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="entretien-format">Format</Label>
+            <Label htmlFor="entretien-format">{t("Format")}</Label>
             <Select
               value={valeurs.format}
               onValueChange={(v) => v && maj("format", v as FormatEntretien)}
@@ -443,7 +458,7 @@ function Formulaire({
               <SelectContent>
                 {FORMATS_ENTRETIEN.map((f) => (
                   <SelectItem key={f} value={f}>
-                    {f}
+                    {t(f)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -451,34 +466,34 @@ function Formulaire({
           </div>
 
           <div className="col-span-2 flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="entretien-lieu">{LIEU[valeurs.format].libelle}</Label>
+            <Label htmlFor="entretien-lieu">{t(LIEU[valeurs.format].libelle)}</Label>
             <Input
               id="entretien-lieu"
               value={valeurs.lieu}
               onChange={(e) => maj("lieu", e.target.value)}
-              placeholder={LIEU[valeurs.format].exemple}
+              placeholder={t(LIEU[valeurs.format].exemple)}
               maxLength={LONGUEUR_MAX.lieu}
             />
           </div>
 
           <div className="col-span-2 flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="entretien-interlocuteurs">Interlocuteurs</Label>
+            <Label htmlFor="entretien-interlocuteurs">{t("Interlocuteurs")}</Label>
             <Input
               id="entretien-interlocuteurs"
               value={valeurs.interlocuteurs}
               onChange={(e) => maj("interlocuteurs", e.target.value)}
-              placeholder="Ex : Camille Martin, directrice"
+              placeholder={t("Ex : Camille Martin, directrice")}
               maxLength={LONGUEUR_MAX.interlocuteurs}
             />
           </div>
 
           <div className="col-span-2 flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="entretien-notes">Notes de préparation</Label>
+            <Label htmlFor="entretien-notes">{t("Notes de préparation")}</Label>
             <Textarea
               id="entretien-notes"
               value={valeurs.notes}
               onChange={(e) => maj("notes", e.target.value)}
-              placeholder="Points à aborder, questions à poser…"
+              placeholder={t("Points à aborder, questions à poser…")}
               maxLength={LONGUEUR_MAX.notes}
               rows={4}
             />
@@ -490,7 +505,7 @@ function Formulaire({
                 checked={passerEnEntretien}
                 onCheckedChange={(v) => setPasserEnEntretien(v === true)}
               />
-              Passer la candidature au statut « Entretien »
+              {t("Passer la candidature au statut « Entretien »")}
             </Label>
           )}
         </div>
@@ -513,12 +528,12 @@ function Formulaire({
               onClick={() => setConfirmerSuppression(true)}
               disabled={enCours}
             >
-              Supprimer
+              {t("Supprimer")}
             </Button>
           )}
           {termine ? (
             <Button type="button" onClick={() => onOpenChange(false)}>
-              Fermer
+              {t("Fermer")}
             </Button>
           ) : (
             <>
@@ -528,14 +543,14 @@ function Formulaire({
                 onClick={() => onOpenChange(false)}
                 disabled={enCours}
               >
-                Annuler
+                {t("Annuler")}
               </Button>
               <Button type="submit" disabled={enCours}>
                 {enCours
-                  ? "Enregistrement…"
+                  ? t("Enregistrement…")
                   : entretien
-                    ? "Enregistrer"
-                    : "Ajouter"}
+                    ? t("Enregistrer")
+                    : t("Ajouter")}
               </Button>
             </>
           )}
@@ -548,19 +563,18 @@ function Formulaire({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer cet entretien ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("Supprimer cet entretien ?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              L&apos;entretien et ses notes de préparation seront définitivement
-              supprimés. La candidature est conservée.
+              {t("L'entretien et ses notes de préparation seront définitivement supprimés. La candidature est conservée.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={executerSuppression}
               className="bg-danger text-white hover:bg-danger/90"
             >
-              Supprimer
+              {t("Supprimer")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

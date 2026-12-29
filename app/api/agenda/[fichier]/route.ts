@@ -11,6 +11,7 @@
 import { STATUTS_TERMINES } from "@/lib/candidatures/types";
 import { ligneVersEntretien, type LigneEntretien } from "@/lib/entretiens/db";
 import { genererIcs } from "@/lib/entretiens/ics";
+import { langueDuCompte } from "@/lib/i18n/langues";
 import { creerClientAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +82,11 @@ export async function GET(
       ];
     });
 
-    return new Response(genererIcs(entretiens, maintenant), {
+    // Compte illisible : l'agenda part quand même, en français.
+    const compte = await supabase.auth.admin.getUserById(userId);
+    const langue = langueDuCompte(compte.data.user);
+
+    return new Response(genererIcs(entretiens, maintenant, langue), {
       headers: {
         "Content-Type": "text/calendar; charset=utf-8",
         "Content-Disposition": 'inline; filename="landed.ics"',

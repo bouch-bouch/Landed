@@ -4,6 +4,7 @@
 
 import type { Entretien } from "@/lib/entretiens/types";
 import type { Cv } from "@/lib/cvs/types";
+import { aTraduire } from "@/lib/i18n/traduire";
 import {
   STATUTS_REPONSE_RECUE,
   type Candidature,
@@ -65,7 +66,7 @@ export function calculerEfficacite(
   for (const c of candidatures) {
     if (STATUTS_NON_COMPTES.includes(c.statut)) continue;
     envoyees += 1;
-    ajouter(parSource, c.source, c.source || "Non précisée", c);
+    ajouter(parSource, c.source, c.source || aTraduire("Non précisée"), c);
     const nomCv = c.cvId && nomsCv.get(c.cvId);
     if (c.cvId && nomCv) ajouter(parCv, c.cvId, nomCv, c);
   }

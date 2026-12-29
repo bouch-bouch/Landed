@@ -17,6 +17,7 @@ import { dansFuseau, jourLisible } from "@/lib/entretiens/dates";
 import { useEntretiens } from "@/lib/entretiens/store";
 import { finEntretien, type Entretien } from "@/lib/entretiens/types";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/contexte";
 
 export function EntretiensCandidature({
   candidature,
@@ -27,6 +28,7 @@ export function EntretiensCandidature({
   statutAffiche: Statut; // Dans le formulaire, peut-être pas encore enregistré
   onStatutChange: (statut: Statut) => void;
 }) {
+  const t = useT();
   const { entretiens, pretes, chargementEchoue, maintenant, recharger } =
     useEntretiens();
   const [ouvert, setOuvert] = useState(false);
@@ -42,7 +44,7 @@ export function EntretiensCandidature({
   return (
     <section className="min-w-0">
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Entretiens</h3>
+        <h3 className="text-sm font-medium">{t("Entretiens")}</h3>
         <Button
           type="button"
           variant="ghost"
@@ -51,28 +53,28 @@ export function EntretiensCandidature({
           disabled={!pretes}
         >
           <Plus className="size-4" />
-          Ajouter un entretien
+          {t("Ajouter un entretien")}
         </Button>
       </div>
 
       {chargementEchoue ? (
         <p className="mt-1 text-sm text-danger">
-          Les entretiens n&apos;ont pas pu être chargés.{" "}
+          {t("Les entretiens n'ont pas pu être chargés.")}{" "}
           <button
             type="button"
             onClick={() => void recharger()}
             className="font-medium underline"
           >
-            Réessayer
+            {t("Réessayer")}
           </button>
         </p>
       ) : !pretes ? (
         <p className="mt-1 text-sm text-muted-foreground">
-          Chargement des entretiens…
+          {t("Chargement des entretiens…")}
         </p>
       ) : liste.length === 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">
-          Aucun entretien prévu.
+          {t("Aucun entretien prévu.")}
         </p>
       ) : (
         <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
@@ -93,16 +95,17 @@ export function EntretiensCandidature({
                       {jourLisible(
                         dansFuseau(entretien.debut, entretien.fuseau).date,
                         dansFuseau(maintenant, entretien.fuseau).date,
+                        t.langue,
                       )}
                     </span>
-                    {" à "}
+                    {t(" à ")}
                     <HeureEntretien entretien={entretien} />
                   </span>
                   <span className="mt-0.5 block text-xs wrap-anywhere text-muted-foreground">
                     {[
-                      entretien.format,
+                      t(entretien.format),
                       entretien.interlocuteurs,
-                      passe && "passé",
+                      passe && t("passé"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}

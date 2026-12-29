@@ -55,6 +55,9 @@ import { useDossiers } from "@/lib/dossiers/store";
 import { decoderTexte, lireCsv } from "@/lib/tableur/csv";
 import type { Feuille } from "@/lib/tableur/xlsx";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/contexte";
+import { dateComplete } from "@/lib/i18n/dates";
+import { aTraduire } from "@/lib/i18n/traduire";
 
 const TAILLE_MAX_OCTETS = 10 * 1024 * 1024;
 // Au-delà, la colonne choisie n'est sans doute pas un statut.
@@ -64,20 +67,31 @@ const NB_APERCU = 3;
 const AUCUNE_COLONNE = "__aucune__";
 const SANS_DOSSIER = "__sans_dossier__";
 
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-
-class ErreurFichier extends Error {}
+// « message » : texte français, traduit à l'affichage avec « valeurs ».
+class ErreurFichier extends Error {
+  constructor(
+    message: string,
+    readonly valeurs: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
 
 async function lireFichier(fichier: File): Promise<Feuille[]> {
   if (fichier.size > TAILLE_MAX_OCTETS)
-    throw new ErreurFichier("Ce fichier dépasse 10 Mo.");
+    throw new ErreurFichier(aTraduire("Ce fichier dépasse 10 Mo."));
   const extension = fichier.name.split(".").pop()?.toLowerCase();
   if (extension === "xls" || extension === "numbers" || extension === "ods")
     throw new ErreurFichier(
-      `Le format .${extension} n'est pas pris en charge. Enregistrez votre tableau au format .xlsx ou .csv, puis réessayez.`,
+      aTraduire(
+        "Le format .{extension} n'est pas pris en charge. Enregistrez votre tableau au format .xlsx ou .csv, puis réessayez.",
+      ),
+      { extension },
     );
   if (extension !== "xlsx" && extension !== "csv" && extension !== "tsv")
-    throw new ErreurFichier("Choisissez un fichier Excel (.xlsx) ou CSV.");
+    throw new ErreurFichier(
+      aTraduire("Choisissez un fichier Excel (.xlsx) ou CSV."),
+    );
   const octets = new Uint8Array(await fichier.arrayBuffer());
   if (extension !== "xlsx")
     return [{ nom: fichier.name, lignes: lireCsv(decoderTexte(octets)) }];
@@ -124,6 +138,7 @@ function Contenu({
   enCours: boolean;
   setEnCours: (enCours: boolean) => void;
 }) {
+  const t = useT();
   const [onglets, setOnglets] = useState<Onglet[]>([]);
   const [choisi, setChoisi] = useState(0);
   const [lecture, setLecture] = useState(false);
@@ -138,12 +153,12 @@ function Contenu({
     setLecture(true);
     try {
       const lus = (await lireFichier(fichier)).flatMap(({ nom, lignes }) => {
-        const tableau = preparerTableau(lignes);
+        const tableau = preparerTableau(lignes, t.langue);
         return tableau ? [{ nom, tableau }] : [];
       });
       if (lus.length === 0)
         throw new ErreurFichier(
-          "Ce fichier ne contient pas de tableau : il faut une ligne de titres (Entreprise, Poste…), puis une ligne par candidature.",
+          aTraduire("Ce fichier ne contient pas de tableau : il faut une ligne de titres (Entreprise, Poste…), puis une ligne par candidature."),
         );
       // La feuille qui ressemble le plus à une liste de candidatures.
       const scores = lus.map(
@@ -155,8 +170,7 @@ function Contenu({
     } catch (e) {
       setErreur(
         e instanceof ErreurFichier
-          ? e.message
-          : "Ce fichier n'a pas pu être lu. Il est peut-être abîmé ou protégé par un mot de passe.",
+          ? t(e.message, e.valeurs) : t("Ce fichier n'a pas pu être lu. Il est peut-être abîmé ou protégé par un mot de passe."),
       );
     } finally {
       setLecture(false);
@@ -168,14 +182,17 @@ function Contenu({
       <div className="px-6 py-12 text-center" role="status">
         <CheckCircle2 className="mx-auto size-8 text-success" />
         <DialogTitle className="mt-4 text-lg">
-          {pluriel(importees, "candidature")} importée{importees > 1 ? "s" : ""}
+          {t.nombre(
+            importees,
+            "{n} candidature importée",
+            "{n} candidatures importées",
+          )}
         </DialogTitle>
         <DialogDescription className="mt-2">
-          Elles sont en haut de votre liste. Pensez à noter une prochaine action
-          sur celles qui sont en cours.
+          {t("Elles sont en haut de votre liste. Pensez à noter une prochaine action sur celles qui sont en cours.")}
         </DialogDescription>
         <Button className="mt-6" onClick={fermer}>
-          Voir mes candidatures
+          {t("Voir mes candidatures")}
         </Button>
       </div>
     );
@@ -183,11 +200,11 @@ function Contenu({
   return (
     <>
       <DialogHeader className="px-6 pt-6 pb-4">
-        <DialogTitle className="text-lg">Importer un tableau</DialogTitle>
+        <DialogTitle className="text-lg">{t("Importer un tableau")}</DialogTitle>
         <DialogDescription className="pr-6">
           {onglets.length === 0
-            ? "Reprenez vos candidatures depuis Excel ou Google Sheets."
-            : "Vérifiez ce que Landed a compris, puis importez."}
+            ? t("Reprenez vos candidatures depuis Excel ou Google Sheets.")
+            : t("Vérifiez ce que Landed a compris, puis importez.")}
         </DialogDescription>
       </DialogHeader>
 
@@ -215,11 +232,11 @@ function Contenu({
             <FileSpreadsheet className="size-7 text-muted-foreground" />
             <span className="mt-3 font-medium">
               {lecture
-                ? "Lecture du fichier…"
-                : "Choisir un fichier Excel ou CSV"}
+                ? t("Lecture du fichier…")
+                : t("Choisir un fichier Excel ou CSV")}
             </span>
             <span className="mt-1 text-muted-foreground">
-              ou le déposer ici
+              {t("ou le déposer ici")}
             </span>
           </button>
           <input
@@ -227,17 +244,14 @@ function Contenu({
             type="file"
             accept=".xlsx,.csv,.tsv,.xls,.ods,.numbers"
             className="hidden"
-            aria-label="Fichier à importer"
+            aria-label={t("Fichier à importer")}
             onChange={(e) => {
               void choisirFichier(e.target.files?.[0]);
               e.target.value = ""; // Permet de rechoisir le même fichier
             }}
           />
           <p className="mt-3 text-xs text-muted-foreground">
-            La première ligne doit contenir les titres des colonnes. Depuis
-            Google Sheets : Fichier → Télécharger → Microsoft Excel. Le fichier
-            est lu sur votre appareil ; seules les candidatures importées sont
-            enregistrées.
+            {t("La première ligne doit contenir les titres des colonnes. Depuis Google Sheets : Fichier → Télécharger → Microsoft Excel. Le fichier est lu sur votre appareil ; seules les candidatures importées sont enregistrées.")}
           </p>
           {erreur && <MessageErreur className="mt-4">{erreur}</MessageErreur>}
         </div>
@@ -245,7 +259,7 @@ function Contenu({
         <>
           {onglets.length > 1 && (
             <div className="flex flex-col gap-1.5 px-6 pb-3">
-              <Label htmlFor="import-feuille">Feuille</Label>
+              <Label htmlFor="import-feuille">{t("Feuille")}</Label>
               <Select
                 value={String(choisi)}
                 onValueChange={(v) => v && setChoisi(Number(v))}
@@ -257,7 +271,8 @@ function Contenu({
                 <SelectContent>
                   {onglets.map(({ nom, tableau }, i) => (
                     <SelectItem key={i} value={String(i)}>
-                      {nom} ({pluriel(tableau.lignes.length, "ligne")})
+                      {nom} (
+                      {t.nombre(tableau.lignes.length, "{n} ligne", "{n} lignes")})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -311,6 +326,7 @@ function Verification({
   onAutreFichier: () => void;
   onTermine: (nombre: number) => void;
 }) {
+  const t = useT();
   const { candidatures: existantes, ajouterPlusieurs } = useCandidatures();
   const { dossiers, ajouter: ajouterDossier } = useDossiers();
 
@@ -338,8 +354,17 @@ function Verification({
         ids,
         existantes,
         autresColonnesEnNotes: autresEnNotes,
+        langue: t.langue,
       }),
-    [tableau, correspondance, statutsChoisis, ids, existantes, autresEnNotes],
+    [
+      tableau,
+      correspondance,
+      statutsChoisis,
+      ids,
+      existantes,
+      autresEnNotes,
+      t.langue,
+    ],
   );
   const nbPresentes = candidatures.filter((c) => c.dejaPresente).length;
   const aImporter = candidatures.filter(
@@ -399,7 +424,7 @@ function Verification({
     } catch (e) {
       console.error("Échec de l'import :", e);
       setErreur(
-        "L'import a échoué et aucune candidature n'a été confirmée. Vérifiez votre connexion et réessayez : il n'y aura pas de doublon.",
+        t("L'import a échoué et aucune candidature n'a été confirmée. Vérifiez votre connexion et réessayez : il n'y aura pas de doublon."),
       );
     } finally {
       setEnCours(false);
@@ -410,10 +435,9 @@ function Verification({
     <>
       <div className="relative flex min-h-0 flex-col gap-6 overflow-y-auto border-t border-border px-6 py-5 ecran-bas:shrink-0 ecran-bas:overflow-visible">
         <section>
-          <h3 className="text-sm font-medium">Colonnes</h3>
+          <h3 className="text-sm font-medium">{t("Colonnes")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            À gauche, le champ de Landed ; à droite, la colonne de votre
-            tableau.
+            {t("À gauche, le champ de Landed ; à droite, la colonne de votre tableau.")}
           </p>
           <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
             {CHAMPS_IMPORT.map((champ) => {
@@ -430,7 +454,7 @@ function Verification({
                       colonne === undefined && "text-muted-foreground",
                     )}
                   >
-                    {LIBELLES_CHAMPS[champ]}
+                    {t(LIBELLES_CHAMPS[champ])}
                     {champ === "entreprise" && " *"}
                   </Label>
                   <Select
@@ -450,7 +474,7 @@ function Verification({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={AUCUNE_COLONNE}>Aucune</SelectItem>
+                      <SelectItem value={AUCUNE_COLONNE}>{t("Aucune")}</SelectItem>
                       {titres.map((titre, i) => (
                         <SelectItem key={i} value={String(i)}>
                           {titre}
@@ -466,12 +490,13 @@ function Verification({
 
         {statutsDuFichier.length > 0 && (
           <section>
-            <h3 className="text-sm font-medium">Statuts</h3>
+            <h3 className="text-sm font-medium">{t("Statuts")}</h3>
             {tropDeStatuts ? (
               <p className="mt-1 text-sm text-danger">
-                La colonne choisie contient {statutsDuFichier.length} valeurs
-                différentes : ce n&apos;est sans doute pas un statut.
-                Choisissez-en une autre, ou « Aucune ».
+                {t(
+                  "La colonne choisie contient {n} valeurs différentes : ce n'est sans doute pas un statut. Choisissez-en une autre, ou « Aucune ».",
+                  { n: statutsDuFichier.length },
+                )}
               </p>
             ) : (
               <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -484,7 +509,7 @@ function Verification({
                       htmlFor={`import-statut-${i}`}
                       className="min-w-0 flex-1 leading-snug font-normal wrap-anywhere"
                     >
-                      «&nbsp;{valeur}&nbsp;»
+                      {t("« {valeur} »", { valeur })}
                     </Label>
                     <Select
                       value={
@@ -510,7 +535,7 @@ function Verification({
                       <SelectContent>
                         {STATUTS.map((statut) => (
                           <SelectItem key={statut} value={statut}>
-                            {statut}
+                            {t(statut)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -523,11 +548,11 @@ function Verification({
         )}
 
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-medium">Options</h3>
+          <h3 className="text-sm font-medium">{t("Options")}</h3>
           {correspondance.dossier === undefined && dossiers.length > 0 && (
             <div className="flex min-w-0 items-center justify-between gap-3">
               <Label htmlFor="import-dossier" className="font-normal">
-                Ranger dans le dossier
+                {t("Ranger dans le dossier")}
               </Label>
               <Select
                 value={dossier}
@@ -541,7 +566,7 @@ function Verification({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SANS_DOSSIER}>Non classé</SelectItem>
+                  <SelectItem value={SANS_DOSSIER}>{t("Non classé")}</SelectItem>
                   {dossiers.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {d.nom}
@@ -560,8 +585,9 @@ function Verification({
                 className="mt-0.5"
               />
               <span className="min-w-0 wrap-anywhere">
-                Garder les autres colonnes dans les notes (
-                {autresColonnes.join(", ")})
+                {t("Garder les autres colonnes dans les notes ({colonnes})", {
+                  colonnes: autresColonnes.join(", "),
+                })}
               </span>
             </Label>
           )}
@@ -573,20 +599,23 @@ function Verification({
                 disabled={enCours}
                 className="mt-0.5"
               />
-              Ignorer {pluriel(nbPresentes, "candidature")} déjà dans Landed
-              (même entreprise, même poste)
+              {t.nombre(
+                nbPresentes,
+                "Ignorer {n} candidature déjà dans Landed (même entreprise, même poste)",
+                "Ignorer {n} candidatures déjà dans Landed (même entreprise, même poste)",
+              )}
             </Label>
           )}
           {autresColonnes.length === 0 &&
             nbPresentes === 0 &&
             (correspondance.dossier !== undefined || dossiers.length === 0) && (
-              <p className="text-sm text-muted-foreground">Rien à régler.</p>
+              <p className="text-sm text-muted-foreground">{t("Rien à régler.")}</p>
             )}
         </section>
 
         {aImporter.length > 0 && (
           <section>
-            <h3 className="text-sm font-medium">Aperçu</h3>
+            <h3 className="text-sm font-medium">{t("Aperçu")}</h3>
             <ul className="mt-2 divide-y divide-border rounded-lg border border-border text-sm">
               {aImporter.slice(0, NB_APERCU).map((c) => (
                 <li
@@ -599,7 +628,7 @@ function Verification({
                       {" · "}
                       {c.poste}
                       {c.dateCandidature &&
-                        ` · ${c.dateCandidature.split("-").reverse().join("/")}`}
+                        ` · ${dateComplete(c.dateCandidature, t.langue)}`}
                     </span>
                   </span>
                   <StatutBadge statut={c.statut} />
@@ -608,7 +637,7 @@ function Verification({
             </ul>
             {aImporter.length > NB_APERCU && (
               <p className="mt-1.5 text-xs text-muted-foreground">
-                et {aImporter.length - NB_APERCU} de plus
+                {t("et {n} de plus", { n: aImporter.length - NB_APERCU })}
               </p>
             )}
           </section>
@@ -617,9 +646,17 @@ function Verification({
         {colonneEntreprise && (sansEntreprise > 0 || misesEnNotes > 0) && (
           <p className="text-xs text-muted-foreground">
             {sansEntreprise > 0 &&
-              `${pluriel(sansEntreprise, "ligne")} sans entreprise ${sansEntreprise > 1 ? "seront ignorées" : "sera ignorée"}. `}
+              `${t.nombre(
+                sansEntreprise,
+                "{n} ligne sans entreprise sera ignorée.",
+                "{n} lignes sans entreprise seront ignorées.",
+              )} `}
             {misesEnNotes > 0 &&
-              `Dans ${pluriel(misesEnNotes, "candidature")}, une valeur n'a pas été reconnue (date, contrat, lien…) : elle est recopiée dans les notes.`}
+              t.nombre(
+                misesEnNotes,
+                "Dans {n} candidature, une valeur n'a pas été reconnue (date, contrat, lien…) : elle est recopiée dans les notes.",
+                "Dans {n} candidatures, une valeur n'a pas été reconnue (date, contrat, lien…) : elle est recopiée dans les notes.",
+              )}
           </p>
         )}
       </div>
@@ -628,8 +665,10 @@ function Verification({
         <MessageErreur className="mx-6 my-3">
           {erreur ??
             (tropDeLignes
-              ? `Ce tableau contient ${lignes.length} lignes. Importez-le en plusieurs fois, ${NB_LIGNES_IMPORT_MAX} lignes au maximum à chaque fois.`
-              : "Indiquez la colonne qui contient le nom des entreprises.")}
+              ? t("Ce tableau contient {n} lignes. Importez-le en plusieurs fois, {max} lignes au maximum à chaque fois.",
+                  { n: lignes.length, max: NB_LIGNES_IMPORT_MAX },
+                )
+              : t("Indiquez la colonne qui contient le nom des entreprises."))}
         </MessageErreur>
       )}
 
@@ -640,7 +679,7 @@ function Verification({
           onClick={onAutreFichier}
           disabled={enCours}
         >
-          Autre fichier
+          {t("Autre fichier")}
         </Button>
         <Button
           type="button"
@@ -650,8 +689,12 @@ function Verification({
           }
         >
           {enCours
-            ? "Import en cours…"
-            : `Importer ${pluriel(aImporter.length, "candidature")}`}
+            ? t("Import en cours…")
+            : t.nombre(
+                aImporter.length,
+                "Importer {n} candidature",
+                "Importer {n} candidatures",
+              )}
         </Button>
       </DialogFooter>
     </>

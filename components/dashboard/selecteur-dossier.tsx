@@ -18,11 +18,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDossiers } from "@/lib/dossiers/store";
+import { useT } from "@/lib/i18n/contexte";
 
 // Valeur sentinelle pour « Tous les dossiers » (le Select interdit la valeur "").
 const VALEUR_TOUS = "__tous__";
 
 export function SelecteurDossier({ dossierParam }: { dossierParam: string | null }) {
+  const t = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { dossiers } = useDossiers();
@@ -42,12 +44,12 @@ export function SelecteurDossier({ dossierParam }: { dossierParam: string | null
 
   return (
     <Select value={valeur} onValueChange={changer}>
-      <SelectTrigger className="w-56" aria-label="Filtrer par dossier">
+      <SelectTrigger className="w-56" aria-label={t("Filtrer par dossier")}>
         <Folder className="size-4 text-muted-foreground" />
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={VALEUR_TOUS}>Tous les dossiers</SelectItem>
+        <SelectItem value={VALEUR_TOUS}>{t("Tous les dossiers")}</SelectItem>
         {dossiers.map((dossier) => (
           <SelectItem key={dossier.id} value={dossier.id}>
             {dossier.nom}

@@ -40,6 +40,8 @@ import {
   type TonStatut,
 } from "@/lib/candidatures/types";
 import type { ChampTri, SensTri } from "@/lib/candidatures/filtres";
+import { aTraduire } from "@/lib/i18n/traduire";
+import { useT } from "@/lib/i18n/contexte";
 
 // Couleur du petit point devant chaque statut (mêmes tons que la charte).
 const COULEUR_PAR_TON: Record<TonStatut, string> = {
@@ -52,10 +54,10 @@ const COULEUR_PAR_TON: Record<TonStatut, string> = {
 
 // Libellés lisibles des critères de tri.
 const LIBELLE_TRI: Record<ChampTri, string> = {
-  dateCandidature: "Date de candidature",
-  entreprise: "Entreprise (A → Z)",
-  dateProchaineAction: "Date de relance",
-  statut: "Statut",
+  dateCandidature: aTraduire("Date de candidature"),
+  entreprise: aTraduire("Entreprise (A → Z)"),
+  dateProchaineAction: aTraduire("Date de relance"),
+  statut: aTraduire("Statut"),
 };
 const CHAMPS_TRI: ChampTri[] = [
   "dateCandidature",
@@ -96,6 +98,7 @@ export function BarreOutilsCandidatures({
   onChangerTri,
   onToggleSens,
 }: Props) {
+  const t = useT();
   const nbStatuts = statutsFiltre.size;
 
   return (
@@ -106,15 +109,15 @@ export function BarreOutilsCandidatures({
         <Input
           value={recherche}
           onChange={(e) => onRechercheChange(e.target.value)}
-          placeholder="Rechercher une entreprise, un poste…"
-          aria-label="Rechercher une candidature"
+          placeholder={t("Rechercher une entreprise, un poste…")}
+          aria-label={t("Rechercher une candidature")}
           className="pl-8"
         />
         {recherche && (
           <button
             type="button"
             onClick={() => onRechercheChange("")}
-            aria-label="Effacer la recherche"
+            aria-label={t("Effacer la recherche")}
             className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground pointer-coarse:right-0 pointer-coarse:p-3"
           >
             <X className="size-4" />
@@ -127,7 +130,7 @@ export function BarreOutilsCandidatures({
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm">
             <ListFilter className="size-4" />
-            Statut
+            {t("Statut")}
             {nbStatuts > 0 && (
               <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
                 {nbStatuts}
@@ -156,7 +159,7 @@ export function BarreOutilsCandidatures({
                       COULEUR_PAR_TON[TON_PAR_STATUT[statut]],
                     )}
                   />
-                  {statut}
+                  {t(statut)}
                 </span>
                 {actif && <Check className="size-4 text-primary" />}
               </DropdownMenuItem>
@@ -170,7 +173,7 @@ export function BarreOutilsCandidatures({
               }}
               className="mt-1 justify-center border-t border-border text-xs text-muted-foreground"
             >
-              Effacer les filtres
+              {t("Effacer les filtres")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -184,7 +187,7 @@ export function BarreOutilsCandidatures({
         aria-pressed={relancesAFaireSeulement}
       >
         <BellRing className="size-4" />
-        Relances à faire
+        {t("Relances à faire")}
         {nbRelancesAFaire > 0 && (
           <span
             className={cn(
@@ -205,7 +208,7 @@ export function BarreOutilsCandidatures({
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
               <ArrowUpDown className="size-4" />
-              {champTri ? LIBELLE_TRI[champTri] : "Trier"}
+              {champTri ? t(LIBELLE_TRI[champTri]) : t("Trier")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
@@ -213,7 +216,7 @@ export function BarreOutilsCandidatures({
               onSelect={() => onChangerTri(null)}
               className="justify-between"
             >
-              Par défaut (plus récentes)
+              {t("Par défaut (plus récentes)")}
               {champTri === null && <Check className="size-4 text-primary" />}
             </DropdownMenuItem>
             {CHAMPS_TRI.map((champ) => (
@@ -222,7 +225,7 @@ export function BarreOutilsCandidatures({
                 onSelect={() => onChangerTri(champ)}
                 className="justify-between"
               >
-                {LIBELLE_TRI[champ]}
+                {t(LIBELLE_TRI[champ])}
                 {champTri === champ && (
                   <Check className="size-4 text-primary" />
                 )}
@@ -240,9 +243,9 @@ export function BarreOutilsCandidatures({
           // Téléphone : masqué tant qu'il ne sert à rien, pour gagner une ligne.
           className={cn(champTri === null && "max-sm:hidden")}
           aria-label={
-            sensTri === "asc" ? "Tri croissant" : "Tri décroissant"
+            sensTri === "asc" ? t("Tri croissant") : t("Tri décroissant")
           }
-          title={sensTri === "asc" ? "Tri croissant" : "Tri décroissant"}
+          title={sensTri === "asc" ? t("Tri croissant") : t("Tri décroissant")}
         >
           {sensTri === "asc" ? (
             <ArrowUp className="size-4" />

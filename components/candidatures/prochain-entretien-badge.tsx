@@ -12,12 +12,15 @@ import {
 import { dansFuseau } from "@/lib/entretiens/dates";
 import { useEntretiens } from "@/lib/entretiens/store";
 import { finEntretien } from "@/lib/entretiens/types";
+import { useT } from "@/lib/i18n/contexte";
+import { dateCourte } from "@/lib/i18n/dates";
 
 export function ProchainEntretienBadge({
   candidature,
 }: {
   candidature: Candidature;
 }) {
+  const t = useT();
   const { entretiens, maintenant } = useEntretiens();
   // Candidature terminée : plus rien à signaler, comme pour les relances.
   if ((STATUTS_TERMINES as readonly string[]).includes(candidature.statut))
@@ -32,7 +35,10 @@ export function ProchainEntretienBadge({
   return (
     <span className="mt-1 flex w-fit items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
       <CalendarClock className="size-3 text-primary" />
-      Entretien {date.slice(8)}/{date.slice(5, 7)} à {heure}
+      {t("Entretien {date} à {heure}", {
+        date: dateCourte(date, t.langue),
+        heure,
+      })}
     </span>
   );
 }

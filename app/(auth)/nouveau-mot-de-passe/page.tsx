@@ -10,12 +10,15 @@
 
 import type { Metadata } from "next";
 import { NouveauMotDePasse } from "@/components/auth/nouveau-mot-de-passe";
+import { lireT } from "@/lib/i18n/serveur";
 
-export const metadata: Metadata = {
-  title: "Nouveau mot de passe — Landed",
-  // L'adresse contient un code secret : elle n'est transmise à aucun autre site.
-  referrer: "no-referrer",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: (await lireT())("Nouveau mot de passe — Landed"),
+    // L'adresse contient un code secret : elle n'est transmise à aucun autre site.
+    referrer: "no-referrer",
+  };
+}
 
 const texte = (valeur: string | string[] | undefined) =>
   typeof valeur === "string" && valeur ? valeur : null;

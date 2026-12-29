@@ -35,8 +35,10 @@ import { useCvs } from "@/lib/cvs/use-cvs";
 import { useAujourdhui, useEntretiens } from "@/lib/entretiens/store";
 import { calculerEfficacite } from "@/lib/candidatures/efficacite";
 import { calculerStats } from "@/lib/candidatures/stats";
+import { useT } from "@/lib/i18n/contexte";
 
 export function DashboardView() {
+  const t = useT();
   const { candidatures, pretes, chargementEchoue } = useCandidatures();
   const { dossiers } = useDossiers();
   const {
@@ -82,9 +84,9 @@ export function DashboardView() {
 
   const description = dossierParam
     ? nomDossier
-      ? `Statistiques du dossier « ${nomDossier} ».`
-      : "Ce dossier n'existe plus."
-    : "Vue d'ensemble de toutes vos candidatures.";
+      ? t("Statistiques du dossier « {nomDossier} ».", { nomDossier })
+      : t("Ce dossier n'existe plus.")
+    : t("Vue d'ensemble de toutes vos candidatures.");
 
   // État vide : aucune candidature dans le périmètre (et données chargées).
   const vide = pretes && candidaturesPerimetre.length === 0;
@@ -92,7 +94,7 @@ export function DashboardView() {
   return (
     <div>
       <PageHeader
-        title="Dashboard"
+        title={t("Dashboard")}
         description={chargementEchoue ? undefined : description}
         action={<SelecteurDossier dossierParam={dossierParam} />}
       />
@@ -113,7 +115,7 @@ export function DashboardView() {
             candidatures.length > 0 && (
               <Card className="items-center py-16 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Aucune candidature dans ce dossier.
+                  {t("Aucune candidature dans ce dossier.")}
                 </p>
               </Card>
             )

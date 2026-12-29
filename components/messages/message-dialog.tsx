@@ -45,15 +45,20 @@ import {
   type Message,
 } from "@/lib/messages/modeles";
 import { lireSignature, retenirSignature } from "@/lib/messages/signature";
+import { useT } from "@/lib/i18n/contexte";
+import type { Langue } from "@/lib/i18n/langues";
+import { aTraduire } from "@/lib/i18n/traduire";
 
 // Modèles après lesquels on attend une réponse : un rappel est proposé.
 const AVEC_RAPPEL: Partial<Record<CleModele, string>> = {
-  relance: "Relancer à nouveau, ou passer à autre chose",
-  remerciement: "Relancer si pas de réponse après l'entretien",
-  relanceEntretien: "Relancer à nouveau après l'entretien",
-  contact: "Relancer le contact si pas de réponse",
+  relance: aTraduire("Relancer à nouveau, ou passer à autre chose"),
+  remerciement: aTraduire("Relancer si pas de réponse après l'entretien"),
+  relanceEntretien: aTraduire("Relancer à nouveau après l'entretien"),
+  contact: aTraduire("Relancer le contact si pas de réponse"),
 };
 const JOURS_RAPPEL = 7;
+
+type CleBrouillon = `${Langue}:${CleModele}`;
 
 type Props = {
   open: boolean;
@@ -86,6 +91,7 @@ export function MessageDialog(props: Props) {
 }
 
 function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
+  const t = useT();
   const { entretiens, maintenant } = useEntretiens();
   const aujourdhui = useAujourdhui();
   const dernierEntretien = dernierEntretienPasse(
@@ -95,6 +101,8 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
   );
 
   const contacts = destinataires(valeurs);
+  // Langue du message, indépendante de celle de Landed : elle dépend du recruteur.
+  const [langue, setLangue] = useState<Langue>(t.langue);
   const [cle, setCle] = useState<CleModele>(() =>
     modeleConseille(valeurs.statut, dernierEntretien, maintenant),
   );
@@ -102,19 +110,35 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
   const contact = contacts[rangContact] ?? null;
   const [signature, setSignature] = useState(lireSignature);
 
-  // Messages modifiés à la main, par modèle : changer de modèle puis revenir ne
+  // Messages modifiés à la main, par modèle et par langue : en changer puis revenir ne
   // fait rien perdre.
   const [brouillons, setBrouillons] = useState<
-    Partial<Record<CleModele, Message>>
+    Partial<Record<CleBrouillon, Message>>
   >({});
   const [copie, setCopie] = useState<"objet" | "texte" | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [utilise, setUtilise] = useState(false); // Copié ou ouvert
   const [note, setNote] = useState(false); // Rappel reporté
 
-  const rediger = (c: CleModele, vers: Destinataire | null, nom: string) =>
-    redigerMessage(c, valeurs, dernierEntretien, vers, nom, aujourdhui);
-  const message = brouillons[cle] ?? rediger(cle, contact, signature);
+  const rediger = (
+    b: CleBrouillon,
+    vers: Destinataire | null,
+    nom: string,
+  ): Message => {
+    const [l, c] = b.split(":") as [Langue, CleModele];
+    return redigerMessage(
+      c,
+      valeurs,
+      dernierEntretien,
+      vers,
+      nom,
+      aujourdhui,
+      l,
+    );
+  };
+  const cleBrouillon: CleBrouillon = `${langue}:${cle}`;
+  const message =
+    brouillons[cleBrouillon] ?? rediger(cleBrouillon, contact, signature);
   const aCompleter = passagesACompleter(message);
   const rappel = AVEC_RAPPEL[cle];
 
@@ -125,8 +149,13 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
     setNote(false);
   }
 
+  function changerLangue(nouvelle: Langue) {
+    setLangue(nouvelle);
+    setCopie(null);
+  }
+
   function modifier(champs: Partial<Message>) {
-    setBrouillons((b) => ({ ...b, [cle]: { ...message, ...champs } }));
+    setBrouillons((b) => ({ ...b, [cleBrouillon]: { ...message, ...champs } }));
     setCopie(null);
   }
 
@@ -136,10 +165,10 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
     setBrouillons((anciens) =>
       Object.fromEntries(
         Object.entries(anciens).map(([c, brouillon]) => {
-          const avant = rediger(c as CleModele, contact, signature).texte.split(
+          const avant = rediger(c as CleBrouillon, contact, signature).texte.split(
             "\n",
           );
-          const apres = rediger(c as CleModele, vers, nom).texte.split("\n");
+          const apres = rediger(c as CleBrouillon, vers, nom).texte.split("\n");
           const lignes = brouillon.texte.split("\n");
           if (lignes[0] === avant[0]) lignes[0] = apres[0];
           if (lignes.at(-1) === avant.at(-1))
@@ -170,14 +199,14 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
       if (quoi === "texte") setUtilise(true);
     } catch {
       setErreur(
-        "La copie a été bloquée par le navigateur. Sélectionnez le texte et copiez-le à la main.",
+        t("La copie a été bloquée par le navigateur. Sélectionnez le texte et copiez-le à la main."),
       );
     }
   }
 
   function noter() {
     onNoter({
-      prochaineAction: rappel,
+      prochaineAction: rappel && t(rappel),
       dateProchaineAction: ajouterJours(aujourdhui, JOURS_RAPPEL),
       ...(cle === "relance" &&
         valeurs.statut === "Postulé" && { statut: "Relancé" }),
@@ -188,15 +217,15 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
   return (
     <>
       <DialogHeader className="px-6 pt-6 pb-4">
-        <DialogTitle className="text-lg">Écrire un message</DialogTitle>
+        <DialogTitle className="text-lg">{t("Écrire un message")}</DialogTitle>
         <DialogDescription className="pr-6 wrap-anywhere">
-          Un point de départ à adapter. Landed n&apos;envoie rien à votre place.
+          {t("Un point de départ à adapter. Landed n'envoie rien à votre place.")}
         </DialogDescription>
       </DialogHeader>
 
       <div className="relative flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-2 ecran-bas:shrink-0 ecran-bas:overflow-visible">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor="message-modele">Modèle</Label>
+          <Label htmlFor="message-modele">{t("Modèle")}</Label>
           <Select
             value={cle}
             onValueChange={(v) => v && changerModele(v as CleModele)}
@@ -207,18 +236,18 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
             <SelectContent>
               {CLES_MODELES.map((c) => (
                 <SelectItem key={c} value={c}>
-                  {MODELES[c].titre}
+                  {t(MODELES[c].titre)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">{MODELES[cle].usage}</p>
+          <p className="text-xs text-muted-foreground">{t(MODELES[cle].usage)}</p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {contacts.length > 1 && (
             <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="message-contact">Destinataire</Label>
+              <Label htmlFor="message-contact">{t("Destinataire")}</Label>
               <Select
                 value={String(rangContact)}
                 onValueChange={(v) => v && changerContact(Number(v))}
@@ -237,7 +266,22 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
             </div>
           )}
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="message-signature">Votre prénom et nom</Label>
+            <Label htmlFor="message-langue">{t("Langue du message")}</Label>
+            <Select
+              value={langue}
+              onValueChange={(v) => v && changerLangue(v as Langue)}
+            >
+              <SelectTrigger id="message-langue" className="w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fr">{t("Français")}</SelectItem>
+                <SelectItem value="en">{t("Anglais")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="message-signature">{t("Votre prénom et nom")}</Label>
             <Input
               id="message-signature"
               value={signature}
@@ -249,7 +293,7 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor="message-objet">Objet</Label>
+          <Label htmlFor="message-objet">{t("Objet")}</Label>
           <div className="flex items-center gap-2">
             <Input
               id="message-objet"
@@ -260,8 +304,8 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
               type="button"
               variant="ghost"
               size="icon"
-              title="Copier l'objet"
-              aria-label="Copier l'objet"
+              title={t("Copier l'objet")}
+              aria-label={t("Copier l'objet")}
               onClick={() => copier("objet")}
             >
               {copie === "objet" ? (
@@ -274,7 +318,7 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor="message-texte">Message</Label>
+          <Label htmlFor="message-texte">{t("Message")}</Label>
           <Textarea
             id="message-texte"
             value={message.texte}
@@ -288,7 +332,9 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
       {/* Hors de la zone qui défile, pour rester visibles. */}
       {aCompleter.length > 0 && (
         <p className="px-6 pt-2 text-xs wrap-anywhere text-[#B45309]">
-          À compléter avant l&apos;envoi : {aCompleter.join(", ")}
+          {t("À compléter avant l'envoi : {passages}", {
+            passages: aCompleter.join(", "),
+          })}
         </p>
       )}
       {/* Une fois le message parti, on propose de noter la suite. */}
@@ -296,15 +342,19 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
         <div className="mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent/50 px-4 py-2.5 text-sm">
           {note ? (
             <p role="status">
-              Reporté dans la candidature. Pensez à l&apos;enregistrer.
+              {t("Reporté dans la candidature. Pensez à l'enregistrer.")}
             </p>
           ) : (
             <>
-              <p>Me rappeler dans {JOURS_RAPPEL} jours sans réponse ?</p>
+              <p>
+                {t("Me rappeler dans {n} jours sans réponse ?", {
+                  n: JOURS_RAPPEL,
+                })}
+              </p>
               <Button type="button" variant="outline" size="sm" onClick={noter}>
                 {cle === "relance" && valeurs.statut === "Postulé"
-                  ? "Oui, et passer en « Relancé »"
-                  : "Oui, noter le rappel"}
+                  ? t("Oui, et passer en « Relancé »")
+                  : t("Oui, noter le rappel")}
               </Button>
             </>
           )}
@@ -327,7 +377,7 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
           className="sm:mr-auto"
           onClick={() => onOpenChange(false)}
         >
-          Fermer
+          {t("Fermer")}
         </Button>
         <Button asChild variant="outline">
           <a
@@ -335,7 +385,7 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
             onClick={() => setUtilise(true)}
           >
             <Mail className="size-4" />
-            Ouvrir ma messagerie
+            {t("Ouvrir ma messagerie")}
           </a>
         </Button>
         <Button type="button" onClick={() => copier("texte")}>
@@ -344,7 +394,7 @@ function Redaction({ onOpenChange, candidatureId, valeurs, onNoter }: Props) {
           ) : (
             <Copy className="size-4" />
           )}
-          {copie === "texte" ? "Copié" : "Copier le message"}
+          {copie === "texte" ? t("Copié") : t("Copier le message")}
         </Button>
       </DialogFooter>
     </>

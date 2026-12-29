@@ -22,6 +22,7 @@ import {
   TYPES_MIME_AUTORISES,
   type Cv,
 } from "./types";
+import { aTraduire } from "@/lib/i18n/traduire";
 
 const TABLE = "cvs";
 const BUCKET = "cv";
@@ -53,15 +54,15 @@ function ligneVersCv(ligne: LigneBdd): Cv {
 }
 
 // --- Validation d'un fichier avant envoi ----------------------------------
-// Renvoie un message d'erreur (en français) si le fichier est invalide, ou
+// Renvoie un message d'erreur (en français, à passer dans t(…)) si le fichier est invalide, ou
 // « null » si tout va bien. On vérifie l'extension ET le type MIME, ainsi que
 // la taille maximale.
 export function validerFichier(fichier: File): string | null {
-  if (fichier.size === 0) return "Ce fichier est vide.";
+  if (fichier.size === 0) return aTraduire("Ce fichier est vide.");
 
   // Taille
   if (fichier.size > TAILLE_MAX_OCTETS) {
-    return "Le fichier dépasse la taille maximale de 5 Mo.";
+    return aTraduire("Le fichier dépasse la taille maximale de 5 Mo.");
   }
 
   // Extension (dernier morceau après le point, en minuscules)
@@ -77,7 +78,7 @@ export function validerFichier(fichier: File): string | null {
     (TYPES_MIME_AUTORISES as readonly string[]).includes(fichier.type);
 
   if (!extensionOk || !typeOk) {
-    return "Format non accepté. Seuls les fichiers PDF, DOC et DOCX sont autorisés.";
+    return aTraduire("Format non accepté. Seuls les fichiers PDF, DOC et DOCX sont autorisés.");
   }
 
   return null;

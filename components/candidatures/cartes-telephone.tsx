@@ -17,12 +17,14 @@ import { StatutBadge } from "@/components/candidatures/statut-badge";
 import { etatRelanceCandidature } from "@/lib/candidatures/filtres";
 import type { Candidature } from "@/lib/candidatures/types";
 import { cn } from "@/lib/utils";
+import { dateComplete } from "@/lib/i18n/dates";
+import { useT } from "@/lib/i18n/contexte";
 
 type Props = {
   candidatures: Candidature[];
   nomParDossierId: Map<string, string>;
   aujourdhui: string;
-  formaterDate: (date: string) => string;
+  
   onModifier: (candidature: Candidature) => void;
   onSupprimer: (candidature: Candidature) => void;
 };
@@ -31,10 +33,11 @@ export function CartesTelephone({
   candidatures,
   nomParDossierId,
   aujourdhui,
-  formaterDate,
+  
   onModifier,
   onSupprimer,
 }: Props) {
+  const t = useT();
   return (
     <ul className="flex flex-col gap-3">
       {candidatures.map((candidature) => {
@@ -43,7 +46,7 @@ export function CartesTelephone({
         const precisions = [
           candidature.dossierId && nomParDossierId.get(candidature.dossierId),
           candidature.dateCandidature &&
-            formaterDate(candidature.dateCandidature),
+            dateComplete(candidature.dateCandidature, t.langue),
         ].filter(Boolean);
         return (
           <li
@@ -102,7 +105,7 @@ export function CartesTelephone({
                     asChild
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Voir l'offre de ${candidature.entreprise}`}
+                    aria-label={t("Voir l'offre de {entreprise}", { entreprise: candidature.entreprise })}
                   >
                     <a
                       href={candidature.lienOffre}
@@ -116,7 +119,7 @@ export function CartesTelephone({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Supprimer la candidature ${candidature.entreprise}`}
+                  aria-label={t("Supprimer la candidature {entreprise}", { entreprise: candidature.entreprise })}
                   onClick={() => onSupprimer(candidature)}
                 >
                   <Trash2 className="size-4 text-muted-foreground" />

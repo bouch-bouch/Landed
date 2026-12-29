@@ -16,6 +16,7 @@ import {
   type Statut,
   type TonStatut,
 } from "@/lib/candidatures/types";
+import { useT } from "@/lib/i18n/contexte";
 
 // Couleur de remplissage des barres, selon le « ton » du statut (charte).
 const COULEUR_PAR_TON: Record<TonStatut, string> = {
@@ -33,13 +34,14 @@ export function RepartitionStatuts({
   parStatut: Record<Statut, number>;
   pretes: boolean;
 }) {
+  const t = useT();
   // La barre la plus longue sert d'échelle (au moins 1 pour éviter /0).
   const maximum = Math.max(1, ...STATUTS.map((statut) => parStatut[statut]));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Répartition par statut</CardTitle>
+        <CardTitle>{t("Répartition par statut")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5">
         {STATUTS.map((statut) => {
@@ -54,7 +56,7 @@ export function RepartitionStatuts({
               <div className="flex w-28 shrink-0 items-center gap-2">
                 <span className={cn("size-1.5 shrink-0 rounded-full", couleur)} />
                 <span className="truncate text-sm text-foreground/80">
-                  {statut}
+                  {t(statut)}
                 </span>
               </div>
 

@@ -61,8 +61,11 @@ import { creerClientNavigateur } from "@/lib/supabase/client";
 import { useDossiers } from "@/lib/dossiers/store";
 import { useCandidatures } from "@/lib/candidatures/store";
 import type { Dossier } from "@/lib/dossiers/types";
+import { BoutonLangue } from "@/components/layout/bouton-langue";
+import { useT } from "@/lib/i18n/contexte";
 
 export function Sidebar({ email }: { email: string }) {
+  const t = useT();
   // URL actuelle (chemin + paramètres de requête).
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -120,7 +123,7 @@ export function Sidebar({ email }: { email: string }) {
       setCreationOuverte(false);
     } catch (e) {
       console.error("Échec de la création du dossier :", e);
-      setErreurDossier("Le dossier n'a pas été créé. Réessayez.");
+      setErreurDossier(t("Le dossier n'a pas été créé. Réessayez."));
     } finally {
       setCreationEnCours(false);
     }
@@ -148,7 +151,7 @@ export function Sidebar({ email }: { email: string }) {
       annulerEdition();
     } catch (e) {
       console.error("Échec du renommage :", e);
-      setErreurDossier("Le dossier n'a pas été renommé. Réessayez.");
+      setErreurDossier(t("Le dossier n'a pas été renommé. Réessayez."));
     }
   }
 
@@ -168,7 +171,7 @@ export function Sidebar({ email }: { email: string }) {
       await rechargerCandidatures();
     } catch (e) {
       console.error("Échec de la suppression :", e);
-      setErreurDossier("Le dossier n'a pas été supprimé. Réessayez.");
+      setErreurDossier(t("Le dossier n'a pas été supprimé. Réessayez."));
     } finally {
       setASupprimer(null);
     }
@@ -227,7 +230,7 @@ export function Sidebar({ email }: { email: string }) {
               )}
             >
               <Icon className="size-4" />
-              {item.title}
+              {t(item.title)}
             </Link>
           );
         })}
@@ -241,14 +244,14 @@ export function Sidebar({ email }: { email: string }) {
             (en mode création, le bouton se transforme en mini-champ) */}
         <div className="mb-2 flex items-center justify-between px-3">
           <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Dossiers
+            {t("Dossiers")}
           </span>
           {!creationOuverte && (
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Nouveau dossier"
+              aria-label={t("Nouveau dossier")}
               onClick={() => setCreationOuverte(true)}
             >
               <Plus className="size-3.5" />
@@ -267,7 +270,7 @@ export function Sidebar({ email }: { email: string }) {
             <Input
               value={nouveauNom}
               onChange={(e) => setNouveauNom(e.target.value)}
-              placeholder="Nom du dossier"
+              placeholder={t("Nom du dossier")}
               autoFocus
               className="h-8"
               onKeyDown={(e) => {
@@ -285,7 +288,7 @@ export function Sidebar({ email }: { email: string }) {
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Créer le dossier"
+              aria-label={t("Créer le dossier")}
               onClick={creerDossier}
               disabled={!nouveauNom.trim() || creationEnCours}
             >
@@ -295,7 +298,7 @@ export function Sidebar({ email }: { email: string }) {
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Annuler"
+              aria-label={t("Annuler")}
               onClick={() => {
                 setCreationOuverte(false);
                 setNouveauNom("");
@@ -315,7 +318,7 @@ export function Sidebar({ email }: { email: string }) {
               className={classeLienDossier(estDossierActif(null))}
             >
               <Layers className="size-4" />
-              <span className="truncate">Tous</span>
+              <span className="truncate">{t("Tous")}</span>
             </Link>
           </li>
 
@@ -351,7 +354,7 @@ export function Sidebar({ email }: { email: string }) {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Valider le nouveau nom"
+                      aria-label={t("Valider le nouveau nom")}
                       onClick={enregistrerEdition}
                       disabled={!editionNom.trim()}
                     >
@@ -361,7 +364,7 @@ export function Sidebar({ email }: { email: string }) {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Annuler l'édition"
+                      aria-label={t("Annuler l'édition")}
                       onClick={annulerEdition}
                     >
                       <X className="size-4 text-muted-foreground" />
@@ -388,7 +391,7 @@ export function Sidebar({ email }: { email: string }) {
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Actions du dossier ${dossier.nom}`}
+                          aria-label={t("Actions du dossier {nom}", { nom: dossier.nom })}
                           // Pas de survol sur un écran tactile : toujours visible.
                           className="opacity-0 pointer-coarse:opacity-100 group-hover/dossier:opacity-100 aria-expanded:opacity-100 focus-visible:opacity-100"
                         >
@@ -400,14 +403,14 @@ export function Sidebar({ email }: { email: string }) {
                           onSelect={() => lancerEdition(dossier)}
                         >
                           <Pencil className="size-4" />
-                          Renommer
+                          {t("Renommer")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onSelect={() => setASupprimer(dossier)}
                           className="text-danger focus:text-danger"
                         >
                           <Trash2 className="size-4" />
-                          Supprimer
+                          {t("Supprimer")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -436,7 +439,7 @@ export function Sidebar({ email }: { email: string }) {
           className="w-full justify-start text-foreground/70 hover:text-foreground"
         >
           <LogOut className="size-4" />
-          Se déconnecter
+          {t("Se déconnecter")}
         </Button>
       </div>
     </>
@@ -451,7 +454,7 @@ export function Sidebar({ email }: { email: string }) {
           onOpenChange={setMenuOuvert}
         >
           <Dialog.Trigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Ouvrir le menu">
+            <Button variant="ghost" size="icon" aria-label={t("Ouvrir le menu")}>
               <Menu className="size-5" />
             </Button>
           </Dialog.Trigger>
@@ -477,13 +480,13 @@ export function Sidebar({ email }: { email: string }) {
               }}
               className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-sidebar shadow-lg outline-none duration-150 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left md:hidden"
             >
-              <Dialog.Title className="sr-only">Menu</Dialog.Title>
+              <Dialog.Title className="sr-only">{t("Menu")}</Dialog.Title>
               {contenu}
               <Dialog.Close asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Fermer le menu"
+                  aria-label={t("Fermer le menu")}
                   className="absolute top-6 right-3"
                 >
                   <X className="size-5 text-muted-foreground" />
@@ -498,6 +501,7 @@ export function Sidebar({ email }: { email: string }) {
         >
           Landed
         </Link>
+        <BoutonLangue className="mr-1 ml-auto" />
       </header>
 
       {/* Ordinateur : barre latérale fixe à gauche */}
@@ -514,20 +518,20 @@ export function Sidebar({ email }: { email: string }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce dossier ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("Supprimer ce dossier ?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {aSupprimer
-                ? `Le dossier « ${aSupprimer.nom} » sera supprimé. Les candidatures qu'il contient ne seront pas supprimées : elles repasseront simplement « non classées ».`
+                ? t("Le dossier « {nom} » sera supprimé. Les candidatures qu'il contient ne seront pas supprimées : elles repasseront simplement « non classées ».", { nom: aSupprimer.nom })
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmerSuppression}
               className="bg-danger text-white hover:bg-danger/90"
             >
-              Supprimer
+              {t("Supprimer")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

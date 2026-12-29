@@ -26,10 +26,12 @@ import {
 } from "@/components/ui/card";
 import { traduireErreur } from "@/lib/auth/erreurs";
 import { creerClientNavigateur } from "@/lib/supabase/client";
+import { useT } from "@/lib/i18n/contexte";
 
 type Mode = "connexion" | "inscription";
 
 export function AuthForm({ mode }: { mode: Mode }) {
+  const t = useT();
   const router = useRouter();
   const estInscription = mode === "inscription";
 
@@ -56,7 +58,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       });
 
       if (error) {
-        setErreur(traduireErreur(error.message));
+        setErreur(t(traduireErreur(error.message)));
         setChargement(false);
         return;
       }
@@ -70,7 +72,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
       // Sinon, Supabase demande une confirmation par email.
       setMessage(
-        "Compte créé ! Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.",
+        t("Compte créé ! Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous."),
       );
       setChargement(false);
     } else {
@@ -81,7 +83,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       });
 
       if (error) {
-        setErreur(traduireErreur(error.message));
+        setErreur(t(traduireErreur(error.message)));
         setChargement(false);
         return;
       }
@@ -95,19 +97,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <Card>
       <CardHeader>
         <CardTitle className="font-heading text-xl">
-          {estInscription ? "Créer un compte" : "Connexion"}
+          {estInscription ? t("Créer un compte") : t("Connexion")}
         </CardTitle>
         <CardDescription>
           {estInscription
-            ? "Renseignez un email et un mot de passe pour commencer."
-            : "Connectez-vous pour accéder à vos candidatures."}
+            ? t("Renseignez un email et un mot de passe pour commencer.")
+            : t("Connectez-vous pour accéder à vos candidatures.")}
         </CardDescription>
       </CardHeader>
 
       <CardContent>
         <form onSubmit={soumettre} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{t("Email")}</Label>
             <Input
               id="email"
               type="email"
@@ -115,19 +117,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="vous@exemple.com"
+              placeholder={t("vous@exemple.com")}
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="motDePasse">Mot de passe</Label>
+              <Label htmlFor="motDePasse">{t("Mot de passe")}</Label>
               {!estInscription && (
                 <Link
                   href="/mot-de-passe-oublie"
                   className="text-xs text-muted-foreground hover:text-foreground hover:underline"
                 >
-                  Mot de passe oublié ?
+                  {t("Mot de passe oublié ?")}
                 </Link>
               )}
             </div>
@@ -139,7 +141,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               autoComplete={estInscription ? "new-password" : "current-password"}
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
-              placeholder="Au moins 6 caractères"
+              placeholder={t("Au moins 6 caractères")}
             />
           </div>
 
@@ -151,10 +153,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
           <Button type="submit" disabled={chargement} className="mt-1">
             {chargement
-              ? "Veuillez patienter…"
+              ? t("Veuillez patienter…")
               : estInscription
-                ? "Créer mon compte"
-                : "Se connecter"}
+                ? t("Créer mon compte")
+                : t("Se connecter")}
           </Button>
         </form>
 
@@ -162,16 +164,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <p className="mt-4 text-center text-sm text-muted-foreground">
           {estInscription ? (
             <>
-              Déjà un compte ?{" "}
+              {t("Déjà un compte ?")}{" "}
               <Link href="/login" className="font-medium text-primary hover:underline">
-                Se connecter
+                {t("Se connecter")}
               </Link>
             </>
           ) : (
             <>
-              Pas encore de compte ?{" "}
+              {t("Pas encore de compte ?")}{" "}
               <Link href="/signup" className="font-medium text-primary hover:underline">
-                Créer un compte
+                {t("Créer un compte")}
               </Link>
             </>
           )}

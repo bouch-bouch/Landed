@@ -26,6 +26,7 @@ import { dateDuJourISO } from "@/lib/candidatures/filtres";
 import { STATUTS_TERMINES } from "@/lib/candidatures/types";
 import { ajouterJours, dansFuseau } from "@/lib/entretiens/dates";
 import type { FormatEntretien } from "@/lib/entretiens/types";
+import { langueDuCompte } from "@/lib/i18n/langues";
 import {
   construireEmail,
   objetEmail,
@@ -320,18 +321,21 @@ export async function GET(request: Request) {
         continue;
       }
 
+      const langue = langueDuCompte(utilisateur.user);
+
       // Envoi via Resend. Si ça échoue, on loggue et on continue avec les
       // autres utilisateurs (un échec ne fait pas planter toute la route).
       const { error: erreurEnvoi } = await envoyer({
         from: process.env.EMAIL_EXPEDITEUR || "Landed <onboarding@resend.dev>",
         to: email,
-        subject: objetEmail(entretiens),
+        subject: objetEmail(entretiens, langue),
         html: construireEmail({
           entretiens: entretiens.slice(0, NB_ENTRETIENS_EMAIL),
           nbEntretiens: entretiens.length,
           relances,
           nbRelances: relances.length > 0 ? rappel.nbRelances : 0,
           origine,
+          langue,
         }),
       });
 

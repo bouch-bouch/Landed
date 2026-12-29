@@ -12,10 +12,11 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
+import { aTraduire } from "@/lib/i18n/traduire";
 
 // Description d'un onglet de navigation.
 export type NavItem = {
-  title: string; // Texte affiché
+  title: string; // Texte affiché, à passer dans t(…)
   href: string; // Adresse de la page
   icon: LucideIcon; // Icône lucide-react
 };
@@ -23,22 +24,22 @@ export type NavItem = {
 // Liste des onglets de la barre latérale, dans l'ordre d'affichage.
 export const navItems: NavItem[] = [
   {
-    title: "Dashboard",
+    title: aTraduire("Dashboard"),
     href: "/",
     icon: LayoutDashboard,
   },
   {
-    title: "Candidatures",
+    title: aTraduire("Candidatures"),
     href: "/candidatures",
     icon: Briefcase,
   },
   {
-    title: "Agenda",
+    title: aTraduire("Agenda"),
     href: "/agenda",
     icon: CalendarDays,
   },
   {
-    title: "Profil",
+    title: aTraduire("Profil"),
     href: "/profil",
     icon: User,
   },

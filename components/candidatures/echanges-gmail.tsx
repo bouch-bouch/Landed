@@ -16,9 +16,11 @@ import { Button } from "@/components/ui/button";
 import { marquerConsultee } from "@/lib/gmail/nouvelles-reponses";
 import { cn } from "@/lib/utils";
 import type { Echange, ReponseEchanges } from "@/lib/gmail/types";
+import { localeDe, type Langue } from "@/lib/i18n/langues";
+import { useT } from "@/lib/i18n/contexte";
 
-function dateLisible(date: number): string {
-  return new Date(date).toLocaleString("fr-FR", {
+function dateLisible(date: number, langue: Langue): string {
+  return new Date(date).toLocaleString(localeDe(langue), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -41,6 +43,7 @@ function LienProfil({ children }: { children: React.ReactNode }) {
 }
 
 export function EchangesGmail({ candidatureId }: { candidatureId: string }) {
+  const t = useT();
   // null = chargement en cours.
   const [reponse, setReponse] = useState<ReponseEchanges | null>(null);
   const [tentative, setTentative] = useState(0);
@@ -79,14 +82,14 @@ export function EchangesGmail({ candidatureId }: { candidatureId: string }) {
   return (
     <section className="min-w-0">
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Échanges</h3>
+        <h3 className="text-sm font-medium">{t("Échanges")}</h3>
         {reponse && reponse.etat !== "erreur" && (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            title="Actualiser les échanges"
-            aria-label="Actualiser les échanges"
+            title={t("Actualiser les échanges")}
+            aria-label={t("Actualiser les échanges")}
             onClick={recharger}
           >
             <RefreshCw className="size-3.5 text-muted-foreground" />
@@ -95,36 +98,36 @@ export function EchangesGmail({ candidatureId }: { candidatureId: string }) {
       </div>
 
       <div className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-        {!reponse && "Chargement des échanges…"}
+        {!reponse && t("Chargement des échanges…")}
         {reponse?.etat === "non_connecte" && (
           <>
-            Gmail n&apos;est pas connecté.{" "}
-            <LienProfil>Connecter Gmail dans Profil</LienProfil>
+            {t("Gmail n'est pas connecté.")}{" "}
+            <LienProfil>{t("Connecter Gmail dans Profil")}</LienProfil>
           </>
         )}
         {reponse?.etat === "expire" && (
           <>
-            L&apos;accès à Gmail a expiré.{" "}
-            <LienProfil>Reconnecter Gmail</LienProfil>
+            {t("L'accès à Gmail a expiré.")}{" "}
+            <LienProfil>{t("Reconnecter Gmail")}</LienProfil>
           </>
         )}
         {reponse?.etat === "aucun_email" &&
-          "Aucun email de contact valide. Ajoutez-en un et enregistrez pour voir vos échanges."}
+          t("Aucun email de contact valide. Ajoutez-en un et enregistrez pour voir vos échanges.")}
         {reponse?.etat === "erreur" && (
           <span className="text-danger">
-            Les échanges n&apos;ont pas pu être chargés.{" "}
+            {t("Les échanges n'ont pas pu être chargés.")}{" "}
             <button
               type="button"
               onClick={recharger}
               className="font-medium underline"
             >
-              Réessayer
+              {t("Réessayer")}
             </button>
           </span>
         )}
         {reponse?.etat === "ok" &&
           reponse.echanges.length === 0 &&
-          "Aucun échange avec les contacts de cette candidature."}
+          t("Aucun échange avec les contacts de cette candidature.")}
       </div>
 
       {reponse?.etat === "ok" && reponse.echanges.length > 0 && (
@@ -139,6 +142,7 @@ export function EchangesGmail({ candidatureId }: { candidatureId: string }) {
 }
 
 function LigneEchange({ echange }: { echange: Echange }) {
+  const t = useT();
   const recu = echange.sens === "recu";
   return (
     <li className="flex items-start gap-2 px-3 py-2.5">
@@ -152,15 +156,15 @@ function LigneEchange({ echange }: { echange: Echange }) {
                 : "bg-secondary text-secondary-foreground",
             )}
           >
-            {recu ? "Reçu" : "Envoyé"}
+            {recu ? t("Reçu") : t("Envoyé")}
           </span>
-          <span>{dateLisible(echange.date)}</span>
+          <span>{dateLisible(echange.date, t.langue)}</span>
           <span className="max-w-full truncate" title={echange.expediteur}>
-            {echange.expediteur || "Expéditeur inconnu"}
+            {echange.expediteur || t("Expéditeur inconnu")}
           </span>
         </div>
         <p className="mt-1 text-sm font-medium wrap-anywhere text-foreground">
-          {echange.objet || "(sans objet)"}
+          {echange.objet || t("(sans objet)")}
         </p>
         {echange.extrait && (
           <p className="mt-0.5 line-clamp-2 text-xs wrap-anywhere text-muted-foreground">
@@ -173,8 +177,10 @@ function LigneEchange({ echange }: { echange: Echange }) {
           href={echange.lien}
           target="_blank"
           rel="noopener noreferrer"
-          title="Ouvrir dans Gmail"
-          aria-label={`Ouvrir dans Gmail : ${echange.objet || "sans objet"}`}
+          title={t("Ouvrir dans Gmail")}
+          aria-label={t("Ouvrir dans Gmail : {objet}", {
+            objet: echange.objet || t("(sans objet)"),
+          })}
         >
           <ExternalLink className="size-4 text-muted-foreground" />
         </a>
