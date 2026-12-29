@@ -10,7 +10,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const DATE_MISE_A_JOUR = "28 décembre 2026";
+const DATE_MISE_A_JOUR = "29 décembre 2026";
 const EMAIL_CONTACT = "alexbct24@gmail.com";
 
 export const metadata: Metadata = {
